@@ -22,17 +22,31 @@ const app = express();
 
 app.use(helmet());
 
+const clientUrls = (env.clientUrl || "")
+  .split(",")
+  .map((url) => url.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [
-  env.clientUrl,
+  ...clientUrls,
   "http://localhost:5173",
   "http://localhost:5174",
+  "http://localhost:3000",
 ];
+
+const isOriginAllowed = (origin) => {
+  if (!origin) return true;
+  if (allowedOrigins.includes(origin)) return true;
+  // Support Cloudflare Pages preview and production subdomains (*.pages.dev)
+  if (/^https:\/\/[a-zA-Z0-9-]+\.pages\.dev$/.test(origin)) return true;
+  return false;
+};
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // allow requests with no origin (e.g. curl, Postman, mobile apps)
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (isOriginAllowed(origin)) {
         callback(null, true);
       } else {
         callback(new Error(`CORS: origin '${origin}' is not allowed`));

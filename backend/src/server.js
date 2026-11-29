@@ -32,7 +32,7 @@ const startServer = async () => {
 
     const server = httpServer.listen(env.port, () => {
       console.log("======================================");
-      console.log("       CAMPUSमिलन AI BACKEND");
+      console.log("        CAMPUSFIND AI BACKEND");
       console.log("======================================");
       console.log(`🚀 Server: http://localhost:${env.port}`);
       console.log(`❤️  Health: http://localhost:${env.port}/api/health`);

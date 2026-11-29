@@ -4,9 +4,34 @@ const env = require("./env");
 let io;
 
 const initializeSocket = (httpServer) => {
+    const clientUrls = (env.clientUrl || "")
+        .split(",")
+        .map((url) => url.trim())
+        .filter(Boolean);
+
+    const allowedOrigins = [
+        ...clientUrls,
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:3000",
+    ];
+
+    const isOriginAllowed = (origin) => {
+        if (!origin) return true;
+        if (allowedOrigins.includes(origin)) return true;
+        if (/^https:\/\/[a-zA-Z0-9-]+\.pages\.dev$/.test(origin)) return true;
+        return false;
+    };
+
     io = new Server(httpServer, {
         cors: {
-            origin: env.clientUrl || "http://localhost:5173",
+            origin: (origin, callback) => {
+                if (isOriginAllowed(origin)) {
+                    callback(null, true);
+                } else {
+                    callback(new Error(`Socket CORS: origin '${origin}' is not allowed`));
+                }
+            },
             methods: ["GET", "POST", "PUT", "DELETE"],
             credentials: true
         }

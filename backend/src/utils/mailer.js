@@ -18,19 +18,19 @@ const sendOTP = async (email, otp) => {
     console.log(`\n================================`);
     console.log(`🔔 NEW EMAIL INTERCEPTED`);
     console.log(`To: ${email}`);
-    console.log(`Subject: Verify Your Campusमिलन Account`);
+    console.log(`Subject: Verify Your CampusFind AI Account`);
     console.log(`Body: Your OTP is: ${otp}\n(It expires in 10 minutes)`);
     console.log(`================================\n`);
 
     try {
         if (process.env.SMTP_USER) {
             await transporter.sendMail({
-                from: `"Campusमिलन Ai" <${process.env.SMTP_USER}>`,
+                from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
                 to: email,
-                subject: "Verify Your Campusमिलन Account",
+                subject: "Verify Your CampusFind AI Account",
                 html: `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-                        <h2 style="color: #4f46e5;">Welcome to Campusमिलन Ai</h2>
+                        <h2 style="color: #4f46e5;">Welcome to CampusFind AI</h2>
                         <p>You recently registered for an account. Please use the following One-Time Password sequence to verify your identity.</p>
                         
                         <div style="background: #f1f5f9; padding: 20px; font-size: 24px; font-weight: bold; letter-spacing: 5px; text-align: center; border-radius: 8px;">
@@ -51,21 +51,21 @@ const sendResolutionReport = async (email, itemName, itemType, status) => {
     console.log(`\n================================`);
     console.log(`🔔 CASE DISPATCH REPORT INTERCEPTED`);
     console.log(`To: ${email}`);
-    console.log(`Subject: Campusमिलन Case Status Update - ${itemName}`);
+    console.log(`Subject: CampusFind AI Case Status Update - ${itemName}`);
     console.log(`Body: Your report for a ${itemType} item '${itemName}' has been marked as ${status.toUpperCase()}.`);
     console.log(`================================\n`);
 
     try {
         if (process.env.SMTP_USER) {
             await transporter.sendMail({
-                from: `"Campusमिलन Ai" <${process.env.SMTP_USER}>`,
+                from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
                 to: email,
-                subject: `Campusमिलन Case Status Update - ${itemName}`,
+                subject: `CampusFind AI Case Status Update - ${itemName}`,
                 html: `
                     <div style="font-family: 'Playfair Display', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
                         <h2 style="color: ${status === 'resolved' ? '#10b981' : '#f43f5e'};">Case ${status.toUpperCase()}</h2>
                         <p>Hello,</p>
-                        <p>This is an automated notification from the Campusमिलन Ai engine. The status for your reported ${itemType} item has been updated.</p>
+                        <p>This is an automated notification from the CampusFind AI engine. The status for your reported ${itemType} item has been updated.</p>
                         
                         <div style="background: #f8fafc; padding: 20px; margin: 20px 0; border-left: 4px solid ${status === 'resolved' ? '#10b981' : '#f43f5e'};">
                             <strong>Item:</strong> ${itemName}<br/>
@@ -73,7 +73,7 @@ const sendResolutionReport = async (email, itemName, itemType, status) => {
                         </div>
                         
                         <p style="color: #64748b; font-size: 14px;">If this item was successfully recovered, we are glad we could help! If this was dismissed or closed unexpectedly, please review your dashboard or contact administration.</p>
-                        <p style="text-align: center; margin-top: 30px; font-size: 12px; color: #94a3b8;">Campusमिलन Telemetry System © 2026</p>
+                        <p style="text-align: center; margin-top: 30px; font-size: 12px; color: #94a3b8;">CampusFind AI Telemetry System © 2026</p>
                     </div>
                 `
             });
@@ -89,16 +89,16 @@ const sendMatchHandoffEmail = async (lostData, foundData) => {
     console.log(`\n================================`);
     console.log(`🤝 MATCH CONFIRMATION & HANDOFF PROTOCOL`);
     console.log(`To: ${emails.join(", ")}`);
-    console.log(`Subject: Campusमिलन Ai - Official Match Handshake!`);
+    console.log(`Subject: CampusFind AI - Official Match Handshake!`);
     console.log(`Body: A confirmed match has been established between '${lostData.itemName}' and '${foundData.itemName}'. Please arrange a handoff.`);
     console.log(`================================\n`);
 
     try {
         if (process.env.SMTP_USER) {
             await transporter.sendMail({
-                from: `"Campusमिलन Ai" <${process.env.SMTP_USER}>`,
+                from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
                 to: emails,
-                subject: `Campusमिलन Ai - Official Match Handshake!`,
+                subject: `CampusFind AI - Official Match Handshake!`,
                 html: `
                     <div style="font-family: 'Playfair Display', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
                         <h2 style="color: #4f46e5; text-align: center;">System Match Confirmed!</h2>

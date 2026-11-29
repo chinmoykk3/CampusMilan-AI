@@ -140,7 +140,7 @@ const seedLocations = async () => {
 };
 
 const seedDatabase = async () => {
-    console.log("🌱 Seeding Campusमिलन Ai database...");
+    console.log("🌱 Seeding CampusFind AI database...");
 
     await seedCategories();
     await seedLocations();

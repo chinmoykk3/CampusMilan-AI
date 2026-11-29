@@ -12,21 +12,23 @@ describe('Authentication API', () => {
         password: 'securepassword123'
     };
 
-    describe('POST /api/v1/auth/register', () => {
-        it('should correctly register a new valid user and return 201', async () => {
+    describe('POST /api/auth/register', () => {
+        it('should correctly register a new valid user and send OTP', async () => {
             const response = await request(app)
                 .post('/api/auth/register')
                 .send(testUser);
 
-            expect(response.status).toBe(201);
+            expect(response.status).toBe(200);
             expect(response.body).toHaveProperty('success', true);
-            expect(response.body).toHaveProperty('token');
-            expect(response.body.user).toHaveProperty('email', testUser.email);
+            expect(response.body).toHaveProperty('email', testUser.email);
 
             // Verify database insertion
-            const userInDb = await User.findOne({ email: testUser.email }).lean();
+            const userInDb = await User.findOne({ email: testUser.email }).select('+passwordHash +verificationOtp').lean();
             expect(userInDb).not.toBeNull();
-            expect(userInDb.password).not.toBe(testUser.password); // Password should be hashed
+            expect(userInDb.passwordHash).toBeDefined();
+            expect(userInDb.passwordHash).not.toBe(testUser.password); // Password should be hashed
+            expect(userInDb.verificationOtp).toBeDefined();
+            expect(userInDb.isVerified).toBe(false);
         });
 
         it('should block non-edu emails if strict university validation is active (simulated via missing required fields)', async () => {
@@ -44,10 +46,36 @@ describe('Authentication API', () => {
         });
     });
 
+    describe('POST /api/auth/verify-otp', () => {
+        it('should verify OTP and activate account with token', async () => {
+            await request(app).post('/api/auth/register').send(testUser);
+
+            const userInDb = await User.findOne({ email: testUser.email }).select('+verificationOtp');
+            expect(userInDb.verificationOtp).toBeDefined();
+
+            const response = await request(app)
+                .post('/api/auth/verify-otp')
+                .send({
+                    email: testUser.email,
+                    otp: userInDb.verificationOtp
+                });
+
+            expect(response.status).toBe(200);
+            expect(response.body).toHaveProperty('success', true);
+            expect(response.body.data).toHaveProperty('token');
+            expect(response.body.data.user).toHaveProperty('email', testUser.email);
+
+            const updatedUser = await User.findOne({ email: testUser.email });
+            expect(updatedUser.isVerified).toBe(true);
+        });
+    });
+
     describe('POST /api/auth/login', () => {
         beforeEach(async () => {
             // Seed db before login tests
             await request(app).post('/api/auth/register').send(testUser);
+            // Mark user verified for login
+            await User.updateOne({ email: testUser.email }, { isVerified: true });
         });
 
         it('should login successfully with correct credentials', async () => {
@@ -60,7 +88,7 @@ describe('Authentication API', () => {
 
             expect(response.status).toBe(200);
             expect(response.body).toHaveProperty('success', true);
-            expect(response.body).toHaveProperty('token'); // JWT provided 
+            expect(response.body.data).toHaveProperty('token'); // JWT provided 
             // Also verifies httpOnly secure cookie was set in the response headers
             expect(response.headers['set-cookie']).toBeDefined();
         });

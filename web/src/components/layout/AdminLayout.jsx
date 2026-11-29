@@ -71,7 +71,7 @@ const AdminLayout = () => {
                             <MapPin className="h-5 w-5" />
                         </div>
                         <span className="font-extrabold text-xl tracking-tight text-primary-900 dark:text-white font-display">
-                            Campusमिलन<span className="font-medium text-primary-600 dark:text-primary-400"> Admin</span>
+                            CampusFind<span className="font-medium text-primary-600 dark:text-primary-400"> Admin</span>
                         </span>
                     </Link>
                     <ThemeToggle />
