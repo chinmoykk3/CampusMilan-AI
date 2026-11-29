@@ -323,7 +323,7 @@ const Home = () => {
                                 </div>
                             </motion.div>
 
-                            {/* 5. Wallet */}
+                            {/* 5. Wallet --*/}
                             <motion.div animate={{ y: [-5, 5, -5] }} transition={{ duration: 5.2, repeat: Infinity, ease: "easeInOut" }} className="absolute z-40 top-[42%] right-[-2%] xl:-right-[8%] group hidden sm:block">
                                 <div className="relative hover:scale-105 transition-transform">
                                     <div className="absolute -inset-6 bg-orange-400/20 blur-xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
