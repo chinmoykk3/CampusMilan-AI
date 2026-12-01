@@ -36,7 +36,7 @@ const AdminNotifications = () => {
         if (!target || target.isRead) return;
 
         try {
-            await api.put(`/${id}/read`);
+            await api.put(`/notifications/${id}/read`);
             setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
         } catch { /* silent */ }
     };

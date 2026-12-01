@@ -91,8 +91,8 @@ export default function ReportDetailsScreen() {
                                 {type} Asset
                             </Text>
                         </View>
-                        <View style={tw`bg-${status === 'open' ? 'indigo' : 'emerald'}-500/20 px-3 py-1 rounded-full`}>
-                            <Text style={tw`text-${status === 'open' ? 'indigo' : 'emerald'}-400 text-xs font-bold uppercase`}>{status}</Text>
+                        <View style={tw`px-3 py-1 rounded-full ${status === 'active' ? 'bg-indigo-500/20' : 'bg-emerald-500/20'}`}>
+                            <Text style={tw`text-xs font-bold uppercase ${status === 'active' ? 'text-indigo-400' : 'text-emerald-400'}`}>{status}</Text>
                         </View>
                     </View>
 
@@ -115,7 +115,9 @@ export default function ReportDetailsScreen() {
                             </View>
                             <View>
                                 <Text style={tw`text-slate-500 text-xs font-bold uppercase`}>Date Filed</Text>
-                                <Text style={tw`text-slate-300 font-medium`}>{date}</Text>
+                                <Text style={tw`text-slate-300 font-medium`}>
+                                    {date ? new Date(date).toLocaleDateString() : 'Unknown'}
+                                </Text>
                             </View>
                         </View>
                     </View>

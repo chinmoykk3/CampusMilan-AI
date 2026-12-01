@@ -88,8 +88,8 @@ export default function ReportsScreen() {
                                             {item.type} Asset
                                         </Text>
                                     </View>
-                                    <View style={tw`bg-${item.status === 'open' ? 'indigo' : 'emerald'}-500/20 px-3 py-1 rounded-full`}>
-                                        <Text style={tw`text-${item.status === 'open' ? 'indigo' : 'emerald'}-400 text-xs font-bold uppercase`}>{item.status}</Text>
+                                    <View style={tw`px-3 py-1 rounded-full ${item.status === 'active' ? 'bg-indigo-500/20' : 'bg-emerald-500/20'}`}>
+                                        <Text style={tw`text-xs font-bold uppercase ${item.status === 'active' ? 'text-indigo-400' : 'text-emerald-400'}`}>{item.status}</Text>
                                     </View>
                                 </View>
                                 <Text style={tw`text-white font-bold text-lg mb-1`}>{item.itemName}</Text>
@@ -121,7 +121,7 @@ export default function ReportsScreen() {
                                             AI Match Detected
                                         </Text>
                                     </View>
-                                    <Text style={tw`text-white font-bold text-lg`}>{(match.confidenceScore * 100).toFixed(0)}%</Text>
+                                    <Text style={tw`text-white font-bold text-lg`}>{((match.scores?.overall ?? 0) * 100).toFixed(0)}%</Text>
                                 </View>
                                 <Text style={tw`text-slate-300 text-sm mb-4 leading-relaxed`}>
                                     The Telemetry Engine found a highly probable match between your report and another active unit.

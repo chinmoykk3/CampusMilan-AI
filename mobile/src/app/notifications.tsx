@@ -15,7 +15,7 @@ export default function NotificationsScreen() {
     const fetchNotifications = async () => {
         try {
             const res = await api.get('/notifications');
-            setNotifications(res.data.data || []);
+            setNotifications(res.data.data?.notifications || (Array.isArray(res.data.data) ? res.data.data : []));
         } catch (error) {
             console.warn("Failed to fetch notifications", error);
         }
@@ -32,7 +32,7 @@ export default function NotificationsScreen() {
 
     const markAsRead = async (id: string) => {
         try {
-            await api.patch(`/notifications/${id}/read`);
+            await api.put(`/notifications/${id}/read`);
             setNotifications(notifications.map(n => n._id === id ? { ...n, isRead: true } : n));
         } catch (error) {
             console.warn("Failed to mark notification as read", error);

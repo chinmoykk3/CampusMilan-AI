@@ -1,8 +1,10 @@
+const mongoose = require("mongoose");
 const {
     generateMatches,
 } = require("./matching.service");
 const Match = require("../models/Match");
 const Report = require("../models/Report");
+const { sendMatchHandoffEmail } = require("../utils/mailer");
 
 const generate = async (req, res, next) => {
     try {
@@ -59,24 +61,39 @@ const getAllMatches = async (req, res, next) => {
     }
 };
 
-const { sendMatchHandoffEmail } = require("../utils/mailer");
-
 const reviewMatch = async (req, res, next) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ success: false, message: "Invalid match ID." });
+        }
+
         const { status } = req.body;
         if (!["confirmed", "rejected"].includes(status)) {
             return res.status(400).json({ success: false, message: "Status must be confirmed or rejected" });
         }
 
-        const match = await Match.findByIdAndUpdate(
-            req.params.id,
-            { status },
-            { new: true }
-        )
+        const match = await Match.findById(req.params.id)
             .populate({ path: "lostReportId", populate: { path: "userId", select: "name email" } })
             .populate({ path: "foundReportId", populate: { path: "userId", select: "name email" } });
 
-        if (!match) return res.status(404).json({ success: false, message: "Match not found" });
+        if (!match) {
+            return res.status(404).json({ success: false, message: "Match not found" });
+        }
+
+        const isAdmin = req.user.role === "admin";
+        const lostOwnerId = match.lostReportId?.userId?._id?.toString();
+        const foundOwnerId = match.foundReportId?.userId?._id?.toString();
+        const isParticipant = lostOwnerId === req.user.id || foundOwnerId === req.user.id;
+
+        if (!isAdmin && !isParticipant) {
+            return res.status(403).json({
+                success: false,
+                message: "You are not authorized to review this match.",
+            });
+        }
+
+        match.status = status;
+        await match.save();
 
         // If confirmed, trigger the mutual handshake email!
         if (status === "confirmed") {

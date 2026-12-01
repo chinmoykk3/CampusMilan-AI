@@ -19,9 +19,9 @@ const Home = () => {
     useEffect(() => {
         const fetchFeeds = async () => {
             try {
-                // Fetch the absolute latest activity globally across the platform
-                const res = await api.get('/reports?limit=5');
-                setRecentFeeds(res.data.data.reports || []);
+                // Fetch latest public activity across the platform
+                const res = await api.get('/reports/public');
+                setRecentFeeds((res.data.data || []).slice(0, 5));
             } catch (error) {
                 console.error("Failed to load live feeds", error);
             }
@@ -59,7 +59,7 @@ const Home = () => {
                                         <ShieldCheck className="w-4 h-4 text-emerald-500" />
                                     )}
                                     <span>
-                                        {feed.itemName} {feed.status === 'resolved' ? 'was safely returned' : feed.type === 'lost' ? 'was reported missing' : 'was found'} at {feed.location?.name || 'Campus'}
+                                        {feed.itemName} {feed.status === 'resolved' ? 'was safely returned' : feed.type === 'lost' ? 'was reported missing' : 'was found'} at {feed.locationId?.name || 'Campus'}
                                     </span>
                                 </div>
                                 <span className="text-zinc-500 opacity-50 mx-2">•</span>

@@ -24,17 +24,15 @@ export const useSocket = () => {
                     socket.emit('join', user._id || user.id);
                 });
 
-                socket.on('match_found', (data) => {
-                    // We can use a Toast, but Alert is simple for now
+                socket.on('ai_match_found', (data) => {
+                    const pct = data?.scores?.overall != null
+                        ? `${Math.round(data.scores.overall * 100)}%`
+                        : 'High';
                     Alert.alert(
-                        "AI Match Detected ⚡",
-                        `A high probability match (${Math.round(data.confidenceScore * 100)}%) was found for your report: ${data.reportName}`,
-                        [{ text: "View Details" }]
+                        data?.title || "AI Match Detected",
+                        data?.message || `The AI engine found a ${pct} probability match for your report.`,
+                        [{ text: "OK" }]
                     );
-                });
-
-                socket.on('report_update', (data) => {
-                    Alert.alert("Report Update", data.message);
                 });
             }
         } else {

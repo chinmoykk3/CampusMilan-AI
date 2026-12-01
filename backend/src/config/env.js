@@ -22,6 +22,8 @@ const env = {
   jwtSecret: process.env.JWT_SECRET,
 
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
+
+  aiServiceUrl: process.env.AI_SERVICE_URL || "http://localhost:8000",
 };
 
 module.exports = env;

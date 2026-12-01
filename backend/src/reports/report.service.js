@@ -16,6 +16,31 @@ const validateObjectId = (id, fieldName) => {
     }
 };
 
+const normalizeCharacteristics = (value) => {
+    if (Array.isArray(value)) {
+        return value
+            .flatMap((item) => String(item).split(","))
+            .map((item) => item.trim())
+            .filter(Boolean);
+    }
+    if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (!trimmed) return [];
+        if (trimmed.startsWith("[")) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) {
+                    return parsed.map((item) => String(item).trim()).filter(Boolean);
+                }
+            } catch {
+                // Fall back to comma splitting below
+            }
+        }
+        return trimmed.split(",").map((item) => item.trim()).filter(Boolean);
+    }
+    return [];
+};
+
 const createReport = async ({
     userId,
     type,
@@ -76,12 +101,7 @@ const createReport = async ({
         itemName: itemName.trim(),
         categoryId,
         description: description.trim(),
-        identifyingCharacteristics:
-            Array.isArray(identifyingCharacteristics)
-                ? identifyingCharacteristics
-                    .map((item) => String(item).trim())
-                    .filter(Boolean)
-                : [],
+        identifyingCharacteristics: normalizeCharacteristics(identifyingCharacteristics),
         locationId,
         date,
         time: time || null,
@@ -256,13 +276,15 @@ const getReportById = async ({
     }
 
     /*
-     * Students cannot access removed reports
-     * or reports that belong to no longer-visible
-     * administrative states.
+     * Students cannot access removed reports, or non-active reports
+     * belonging to other users.
      */
+    const isOwner =
+        report.userId?._id?.toString() === userId?.toString();
+
     if (
         role !== "admin" &&
-        report.status !== "active"
+        (report.status === "removed" || (!isOwner && report.status !== "active"))
     ) {
         const error = new Error(
             "Report not found."
@@ -333,7 +355,10 @@ const updateReport = async ({
         if (
             updates[field] !== undefined
         ) {
-            report[field] = updates[field];
+            report[field] =
+                field === "identifyingCharacteristics"
+                    ? normalizeCharacteristics(updates[field])
+                    : updates[field];
         }
     }
 

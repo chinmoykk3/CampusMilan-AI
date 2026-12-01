@@ -13,10 +13,10 @@ const BACKEND = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
 /*  Report Detail Modal                                             */
 /* ─────────────────────────────────────────────────────────────── */
 const ReportModal = ({ report, onClose }) => {
+    const [activeImg, setActiveImg] = useState(0);
     if (!report) return null;
 
     const images = report.images || [];
-    const [activeImg, setActiveImg] = useState(0);
 
     return (
         <AnimatePresence>

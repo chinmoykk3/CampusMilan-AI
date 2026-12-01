@@ -67,9 +67,9 @@ const AdminDashboard = () => {
     ];
 
     const pieData = [
-        { name: 'Resolved', value: reports.resolved || 10, color: '#10b981' },
-        { name: 'Pending', value: matches.potential || 1, color: '#f59e0b' },
-        { name: 'False Positive', value: matches.rejected || 2, color: '#0ea5e9' }
+        { name: 'Resolved', value: reports.resolved ?? 0, color: '#10b981' },
+        { name: 'Pending', value: matches.potential ?? 0, color: '#f59e0b' },
+        { name: 'False Positive', value: matches.rejected ?? 0, color: '#0ea5e9' }
     ];
 
     return (

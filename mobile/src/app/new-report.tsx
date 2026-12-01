@@ -22,6 +22,7 @@ export default function NewReportScreen() {
 
     const [itemName, setItemName] = useState('');
     const [description, setDescription] = useState('');
+    const [characteristics, setCharacteristics] = useState('');
 
     // Dynamic Selection State
     const [categories, setCategories] = useState<any[]>([]);
@@ -84,7 +85,10 @@ export default function NewReportScreen() {
             formData.append('locationId', selectedLocation);
             formData.append('date', new Date().toISOString().split('T')[0]);
             formData.append('time', new Date().toTimeString().split(' ')[0].substring(0, 5));
-            formData.append('identifyingCharacteristics', itemName.split(' ')[0]);
+            const tagInput = characteristics.trim() || itemName.trim();
+            if (tagInput) {
+                formData.append('identifyingCharacteristics', tagInput);
+            }
 
             if (imageUri) {
                 const localUri = imageUri;
@@ -166,6 +170,19 @@ export default function NewReportScreen() {
                                 textAlignVertical="top"
                                 value={description}
                                 onChangeText={setDescription}
+                            />
+                        </View>
+                    </View>
+
+                    <View style={tw`mb-8`}>
+                        <Text style={tw`text-slate-400 text-sm font-bold uppercase tracking-wider mb-2 ml-1`}>Identifying Tags (Comma-separated)</Text>
+                        <View style={tw`bg-slate-900 border border-slate-700 rounded-2xl px-4 py-4`}>
+                            <TextInput
+                                style={tw`text-white text-base`}
+                                placeholder="E.g. Matte Black, Scratched Lid, Sticker"
+                                placeholderTextColor="#475569"
+                                value={characteristics}
+                                onChangeText={setCharacteristics}
                             />
                         </View>
                     </View>

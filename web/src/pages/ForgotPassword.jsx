@@ -13,6 +13,13 @@ const slideVariants = {
     exit: (direction) => ({ x: direction < 0 ? 60 : -60, opacity: 0 }),
 };
 
+const ErrorBox = ({ message }) => message ? (
+    <div className="mb-5 p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/40 rounded-xl flex items-center gap-3 text-red-700 dark:text-red-400">
+        <ShieldAlert className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" />
+        <span className="text-sm font-bold">{message}</span>
+    </div>
+) : null;
+
 const ForgotPassword = () => {
     const navigate = useNavigate();
     const { forgotPassword, verifyResetOtp, resetPassword } = useAuthStore();
@@ -160,14 +167,6 @@ const ForgotPassword = () => {
         }
     };
 
-    // ── Shared Error / Icon ──────────────────────────────────────────────────
-    const ErrorBox = () => localError ? (
-        <div className="mb-5 p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/40 rounded-xl flex items-center gap-3 text-red-700 dark:text-red-400">
-            <ShieldAlert className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" />
-            <span className="text-sm font-bold">{localError}</span>
-        </div>
-    ) : null;
-
     const stepTitles = ['Forgot Password', 'Verify OTP', 'New Password', 'All Done!'];
     const stepSubtitles = [
         "Enter your registered email and we'll send you a 6-digit OTP.",
@@ -205,7 +204,7 @@ const ForgotPassword = () => {
                     </div>
                 )}
 
-                <ErrorBox />
+                <ErrorBox message={localError} />
 
                 <AnimatePresence mode="wait" custom={direction}>
                     {/* ── STEP 1: EMAIL ─────────────────────────────────────── */}

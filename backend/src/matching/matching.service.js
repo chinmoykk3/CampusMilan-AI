@@ -1,5 +1,7 @@
 const Report = require("../models/Report");
 const Match = require("../models/Match");
+const Notification = require("../models/Notification");
+const env = require("../config/env");
 
 const MODEL_VERSION = "baseline-v1";
 
@@ -32,7 +34,7 @@ const tokenize = (text = "") => {
 const textSimilarityAsync = async (textA = "", textB = "") => {
     if (!textA || !textB) return 0;
     try {
-        const response = await fetch("http://localhost:8000/api/v1/similarity/text", {
+        const response = await fetch(`${env.aiServiceUrl}/api/v1/similarity/text`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ text1: String(textA), text2: String(textB) })
@@ -49,7 +51,7 @@ const textSimilarityAsync = async (textA = "", textB = "") => {
 const imageSimilarityAsync = async (url1 = "", url2 = "") => {
     if (!url1 || !url2) return 0;
     try {
-        const response = await fetch("http://localhost:8000/api/v1/similarity/image-urls", {
+        const response = await fetch(`${env.aiServiceUrl}/api/v1/similarity/image-urls`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ url1: String(url1), url2: String(url2) })
@@ -330,7 +332,7 @@ const calculateMatch = async (
     );
 
     /*
-     * Image score calculation via ResNet50 AI service.
+     * Image score calculation via CLIP AI service.
      */
     let imageScore = 0;
     if (lostReport.images?.length > 0 && foundReport.images?.length > 0) {
@@ -373,7 +375,7 @@ const calculateMatch = async (
 
     if (imageScore >= 0.6) {
         reasons.push(
-            "Visual similarity engine detected strong visual overlap (AI ResNet50)."
+            "Visual similarity engine detected strong visual overlap (AI CLIP)."
         );
     }
 
@@ -550,30 +552,50 @@ const generateMatches = async (
                 }
             );
 
-        // Notify user via Socket.io if strong match is found
+        // Notify user via DB, Socket.io, and email if strong match is found
         if (status === "potential") {
             try {
-                const { getIO } = require("../config/socket");
-                const io = getIO();
                 const lostRep = await Report.findById(candidate.lostReportId).populate("userId", "email").lean();
-                if (lostRep && lostRep.userId) {
-                    io.to(lostRep.userId._id.toString()).emit("ai_match_found", {
-                        title: "AI Match Found!",
-                        message: "The AI engine found a high probability match for your lost item.",
-                        matchId: match._id,
-                        scores: candidate.scores
-                    });
+                const foundRep = await Report.findById(candidate.foundReportId).select("itemName").lean();
 
-                    if (lostRep.userId.email) {
+                if (lostRep && lostRep.userId) {
+                    const existingNotif = await Notification.findOne({
+                        userId: lostRep.userId._id,
+                        relatedMatchId: match._id,
+                    }).lean();
+
+                    if (!existingNotif) {
+                        const pct = Math.round(candidate.scores.overall * 100);
+                        await Notification.create({
+                            userId: lostRep.userId._id,
+                            type: "potential_match",
+                            title: "AI Match Found!",
+                            message: `We found a ${pct}% match for your lost "${lostRep.itemName}"${foundRep ? ` (${foundRep.itemName})` : ""}.`,
+                            relatedReportId: candidate.lostReportId,
+                            relatedMatchId: match._id,
+                        });
+                    }
+
+                    try {
+                        const { getIO } = require("../config/socket");
+                        const io = getIO();
+                        io.to(lostRep.userId._id.toString()).emit("ai_match_found", {
+                            title: "AI Match Found!",
+                            message: "The AI engine found a high probability match for your lost item.",
+                            matchId: match._id,
+                            scores: candidate.scores
+                        });
+                    } catch (socketErr) {
+                        console.error("Socket emit error:", socketErr.message);
+                    }
+
+                    if (lostRep.userId.email && foundRep) {
                         const { sendAIMatchAlertEmail } = require("../utils/mailer");
-                        const foundRep = await Report.findById(candidate.foundReportId).select("itemName").lean();
-                        if (foundRep) {
-                            sendAIMatchAlertEmail(lostRep.userId.email, lostRep.itemName, foundRep.itemName, candidate.scores.overall);
-                        }
+                        sendAIMatchAlertEmail(lostRep.userId.email, lostRep.itemName, foundRep.itemName, candidate.scores.overall);
                     }
                 }
             } catch (err) {
-                console.error("Socket emit error:", err.message);
+                console.error("Match notification error:", err.message);
             }
         }
 

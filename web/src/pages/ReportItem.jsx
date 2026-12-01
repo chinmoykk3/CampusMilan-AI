@@ -48,13 +48,14 @@ function LocationMarker({ position, setPosition, locateTrigger }) {
     return position === null ? null : <Marker position={position}></Marker>;
 }
 
-const ReportItem = () => {
+const ReportItem = ({ defaultType = 'lost' }) => {
     const { type } = useParams(); // 'lost', 'found', or 'new'
+    const resolvedType = type || defaultType;
     const navigate = useNavigate();
     const [step, setStep] = useState(1);
 
     // Default to 'lost' if navigating from '/report/new'
-    const [reportType, setReportType] = useState(type === 'found' ? 'found' : 'lost');
+    const [reportType, setReportType] = useState(resolvedType === 'found' ? 'found' : 'lost');
     const isLost = reportType === 'lost';
 
     const [categories, setCategories] = useState([]);
@@ -68,6 +69,7 @@ const ReportItem = () => {
         itemName: '',
         categoryId: '',
         description: '',
+        identifyingCharacteristics: '',
         locationId: '',
         date: '',
         latitude: '',
@@ -134,6 +136,9 @@ const ReportItem = () => {
             submitData.append('itemName', formData.itemName);
             submitData.append('categoryId', formData.categoryId);
             submitData.append('description', formData.description);
+            if (formData.identifyingCharacteristics?.trim()) {
+                submitData.append('identifyingCharacteristics', formData.identifyingCharacteristics.trim());
+            }
             submitData.append('date', formData.date);
             submitData.append('locationId', formData.locationId);
 
@@ -294,6 +299,19 @@ const ReportItem = () => {
                                             onChange={handleInputChange}
                                             placeholder="Write out any unique scratches, stickers, serial numbers, or internal contents..."
                                             className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-primary-600 focus:border-transparent outline-none transition-all resize-none placeholder:text-slate-500 dark:placeholder:text-stone-500 font-medium"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-primary-900 dark:text-stone-200 mb-2">
+                                            Identifying Characteristics <span className="text-xs font-normal text-slate-400">(Optional, comma-separated)</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="identifyingCharacteristics"
+                                            value={formData.identifyingCharacteristics}
+                                            onChange={handleInputChange}
+                                            placeholder="e.g. matte black, Linux sticker, dent on corner"
+                                            className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-primary-600 focus:border-transparent outline-none transition-all placeholder:text-slate-500 dark:placeholder:text-stone-500 font-medium"
                                         />
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

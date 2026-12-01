@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
 import ReportItem from './pages/ReportItem';
+import ReportDetail from './pages/ReportDetail';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
@@ -77,8 +78,10 @@ function App() {
               <Route element={<ProtectedRoute />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/profile" element={<UserProfile />} />
-                <Route path="/report/:type" element={<ReportItem />} />
-                <Route path="/report/new" element={<ReportItem />} />
+                <Route path="/report/lost" element={<ReportItem key="lost" defaultType="lost" />} />
+                <Route path="/report/found" element={<ReportItem key="found" defaultType="found" />} />
+                <Route path="/report/new" element={<ReportItem key="new" defaultType="lost" />} />
+                <Route path="/report/:id" element={<ReportDetail />} />
                 <Route path="/my-reports" element={<MyReports />} />
                 <Route path="/matches" element={<Matches />} />
                 <Route path="/wall" element={<PublicWall />} />
