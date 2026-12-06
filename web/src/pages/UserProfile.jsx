@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { motion, useMotionTemplate, useMotionValue } from 'framer-motion';
 import { useAuthStore } from '../store/useAuthStore';
-import { ShieldCheck, User, Mail, Hexagon, Fingerprint, Activity, Clock } from 'lucide-react';
+import { ShieldCheck, Hexagon, Fingerprint, Activity } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const UserProfile = () => {

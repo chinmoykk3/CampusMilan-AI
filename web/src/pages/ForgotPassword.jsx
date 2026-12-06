@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
-import { Loader2, Mail, Lock, KeyRound, ShieldAlert, CheckCircle2, ArrowLeft, RefreshCw, MapPin, Eye, EyeOff } from 'lucide-react';
+import { Loader2, Mail, Lock, KeyRound, ShieldAlert, CheckCircle2, ArrowLeft, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 

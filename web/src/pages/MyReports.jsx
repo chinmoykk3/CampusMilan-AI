@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
 import {
-    Loader2, Search, MapPin, Tag, Calendar, Database,
+    Loader2, MapPin, Tag, Calendar, Database,
     Image as ImageIcon, Trash2, Eye, X, FileText,
     AlertCircle, Clock, CheckCircle2, AlertTriangle, Filter, QrCode
 } from 'lucide-react';

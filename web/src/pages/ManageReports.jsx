@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
 import {
-    Loader2, Database, ShieldAlert, CheckCircle, XCircle,
+    Loader2, Database, CheckCircle, XCircle,
     Eye, X, MapPin, Calendar, Clock, Tag, User, Image as ImageIcon,
     FileText, AlertCircle, ChevronRight, QrCode, Search,
     ChevronDown, ChevronUp, ChevronLeft
@@ -15,7 +15,6 @@ import {
     getCoreRowModel,
     useReactTable,
     getSortedRowModel,
-    getFilteredRowModel,
     getPaginationRowModel,
 } from '@tanstack/react-table';
 
@@ -42,23 +41,23 @@ const StatusBadge = ({ status }) => {
 /* ─────────────────────────────────────────────────────────────── */
 /*  Detail drawer / modal                                           */
 /* ─────────────────────────────────────────────────────────────── */
+const DetailField = ({ icon: Icon, label, value }) => (
+    <div className="flex items-start gap-3 py-3 border-b border-slate-100 dark:border-stone-800/60 last:border-0">
+        <div className="mt-0.5 text-primary-500">
+            <Icon className="w-4 h-4" />
+        </div>
+        <div className="flex-1 min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-stone-500 mb-0.5">{label}</p>
+            <p className="text-sm font-semibold text-slate-800 dark:text-stone-200 break-words">{value || '—'}</p>
+        </div>
+    </div>
+);
+
 const ReportDetailModal = ({ report, onClose, onStatusChange, actionLoading }) => {
     if (!report) return null;
 
     const backendBase = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
     const images = report.images || [];
-
-    const Field = ({ icon: Icon, label, value }) => (
-        <div className="flex items-start gap-3 py-3 border-b border-slate-100 dark:border-stone-800/60 last:border-0">
-            <div className="mt-0.5 text-primary-500">
-                <Icon className="w-4 h-4" />
-            </div>
-            <div className="flex-1 min-w-0">
-                <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-stone-500 mb-0.5">{label}</p>
-                <p className="text-sm font-semibold text-slate-800 dark:text-stone-200 break-words">{value || '—'}</p>
-            </div>
-        </div>
-    );
 
     return (
         <AnimatePresence>
@@ -157,16 +156,16 @@ const ReportDetailModal = ({ report, onClose, onStatusChange, actionLoading }) =
 
                     {/* Core Fields */}
                     <div className="bg-white dark:bg-stone-800/40 border border-slate-100 dark:border-stone-800 rounded-xl px-4 overflow-hidden">
-                        <Field icon={FileText} label="Description" value={report.description} />
-                        <Field icon={Tag} label="Category" value={report.categoryId?.name} />
-                        <Field
+                        <DetailField icon={FileText} label="Description" value={report.description} />
+                        <DetailField icon={Tag} label="Category" value={report.categoryId?.name} />
+                        <DetailField
                             icon={MapPin}
                             label="Location"
                             value={[report.locationId?.name, report.locationId?.building, report.locationId?.area].filter(Boolean).join(' · ')}
                         />
-                        <Field icon={Calendar} label="Date of Incident" value={report.date ? new Date(report.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }) : null} />
-                        <Field icon={Clock} label="Time" value={report.time || 'Not specified'} />
-                        <Field
+                        <DetailField icon={Calendar} label="Date of Incident" value={report.date ? new Date(report.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }) : null} />
+                        <DetailField icon={Clock} label="Time" value={report.time || 'Not specified'} />
+                        <DetailField
                             icon={AlertCircle}
                             label="Identifying Characteristics"
                             value={report.identifyingCharacteristics?.length > 0

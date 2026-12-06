@@ -15,7 +15,8 @@ const getDashboardStats = async () => {
         rejectedMatches,
         reportsByCategory,
         reportsByLocation,
-        reportsByTime
+        reportsByTime,
+        geoReports
     ] = await Promise.all([
         User.countDocuments(),
         User.countDocuments({ isActive: true }),
@@ -48,8 +49,22 @@ const getDashboardStats = async () => {
             { $sort: { _id: 1 } },
             { $limit: 14 },
             { $project: { date: '$_id', count: 1, _id: 0 } }
-        ])
+        ]),
+        Report.find({ "geoCoordinates.coordinates.1": { $exists: true } })
+            .select("type itemName geoCoordinates locationId")
+            .populate("locationId", "name")
+            .sort({ createdAt: -1 })
+            .limit(100)
+            .lean()
     ]);
+
+    const geoPoints = geoReports.map((r) => ({
+        lat: r.geoCoordinates.coordinates[1],
+        lng: r.geoCoordinates.coordinates[0],
+        type: r.type,
+        itemName: r.itemName,
+        locationName: r.locationId?.name || null,
+    }));
 
     const totalMatches = potentialMatches + confirmedMatches + rejectedMatches;
     const matchSuccessRate = totalMatches > 0 ? ((confirmedMatches / totalMatches) * 100).toFixed(1) : 0;
@@ -70,7 +85,8 @@ const getDashboardStats = async () => {
             recoveryRate: parseFloat(recoveryRate),
             byCategory: reportsByCategory,
             byLocation: reportsByLocation,
-            byTime: reportsByTime
+            byTime: reportsByTime,
+            geoPoints
         },
         matches: {
             potential: potentialMatches,

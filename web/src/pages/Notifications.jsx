@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
-import { Loader2, Bell, BellOff, CheckCheck, FileText, Zap, Info, Check } from 'lucide-react';
+import { Loader2, Bell, BellOff, CheckCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const TypeBadge = ({ type }) => {

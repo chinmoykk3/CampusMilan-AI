@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Plus, MapPin, Menu, X, LogOut, ChevronDown, User, Bell, Settings } from 'lucide-react';
+import { Plus, MapPin, Menu, X, LogOut, ChevronDown, User, Bell, Settings } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ThemeToggle } from '../ui/ThemeToggle';

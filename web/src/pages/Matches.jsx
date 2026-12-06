@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
-import { Loader2, Mail, CheckCircle, XCircle, Sparkles, MapPin, AlignLeft, ShieldCheck, Search } from 'lucide-react';
+import { Loader2, Mail, CheckCircle, XCircle, Sparkles, AlignLeft, ShieldCheck, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const Matches = () => {

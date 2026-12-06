@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Search, HandHeart, CheckCircle2, ChevronRight, ShieldCheck, BellRing, User, Clock, AlertCircle, ChevronDown, Activity, Phone, Plus, Bell } from 'lucide-react';
+import { MapPin, Search, HandHeart, CheckCircle2, ChevronRight, ShieldCheck, BellRing, User, Clock, AlertCircle, ChevronDown, Activity, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import FloatingBackground from '../components/ui/FloatingBackground';
@@ -33,14 +33,6 @@ const Home = () => {
     const marqueeItems = recentFeeds.length > 0
         ? [...recentFeeds, ...recentFeeds, ...recentFeeds]
         : [];
-
-    const handwritingStyle = {
-        fontFamily: "'Englebert', sans-serif",
-        fontWeight: 400,
-        fontSize: '105%', // Dialed back slightly for Englebert's chunkier weight
-        letterSpacing: '0.01em',
-        transform: 'rotate(-2deg)'
-    };
 
     return (
         <div className="bg-white dark:bg-stone-950 min-h-screen text-stone-900 dark:text-stone-100 font-sans transition-colors duration-300">

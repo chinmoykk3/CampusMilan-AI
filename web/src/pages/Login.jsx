@@ -63,7 +63,9 @@ const Login = () => {
                                 <Mail className="h-5 w-5" />
                             </div>
                             <input
-                                type="email"
+                                type="text"
+                                inputMode="email"
+                                autoComplete="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 className="block w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-stone-800 border border-slate-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent transition-all placeholder:text-slate-500 dark:placeholder:text-stone-500 font-medium"

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import api from '../api/axios';
-import { Loader2, Users, FileText, Target, Bot, MapPin, ChevronDown, Rocket, Filter, Database, TrendingUp, Sparkles } from 'lucide-react';
+import { Loader2, Users, FileText, Target, Bot, MapPin, ChevronDown, Rocket, Database, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import { MapContainer, TileLayer, CircleMarker } from 'react-leaflet';
@@ -57,19 +57,27 @@ const AdminDashboard = () => {
     // Custom colors for categories
     const categoryColors = ['#3b82f6', '#f472b6', '#a855f7', '#22c55e', '#14b8a6', '#f59e0b'];
 
-    // Campus center for spatial map heatmap
-    const campusCenter = [40.7128, -74.0060];
-    const heatmapPoints = [
-        { lat: 40.7135, lng: -74.0050, intensity: 40, color: '#ef4444' }, // Red (High)
-        { lat: 40.7120, lng: -74.0075, intensity: 25, color: '#f59e0b' }, // Orange (Med)
-        { lat: 40.7140, lng: -74.0080, intensity: 15, color: '#22c55e' }, // Green (Low)
-        { lat: 40.7115, lng: -74.0045, intensity: 30, color: '#ef4444' }
-    ];
+    const geoPoints = Array.isArray(reports?.geoPoints) ? reports.geoPoints : [];
+    const campusCenter = geoPoints.length > 0
+        ? [geoPoints[0].lat, geoPoints[0].lng]
+        : [26.1445, 91.7362];
+    const heatmapPoints = geoPoints.map((pt) => ({
+        lat: pt.lat,
+        lng: pt.lng,
+        intensity: 18,
+        color: pt.type === 'lost' ? '#ef4444' : '#22c55e',
+    }));
+
+    const resolvedCount = reports.resolved ?? 0;
+    const pendingCount = matches.potential ?? 0;
+    const rejectedCount = matches.rejected ?? 0;
+    const totalCases = resolvedCount + pendingCount + rejectedCount;
+    const pct = (val) => (totalCases > 0 ? ((val / totalCases) * 100).toFixed(1) : '0.0');
 
     const pieData = [
-        { name: 'Resolved', value: reports.resolved ?? 0, color: '#10b981' },
-        { name: 'Pending', value: matches.potential ?? 0, color: '#f59e0b' },
-        { name: 'False Positive', value: matches.rejected ?? 0, color: '#0ea5e9' }
+        { name: 'Resolved', value: resolvedCount, color: '#10b981' },
+        { name: 'Pending', value: pendingCount, color: '#f59e0b' },
+        { name: 'False Positive', value: rejectedCount, color: '#0ea5e9' }
     ];
 
     return (
@@ -142,37 +150,29 @@ const AdminDashboard = () => {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
                 <KPICard
                     title="Total Registered Users"
-                    value={users?.total || users?.active || '9'}
-                    activeText="ACTIVE"
-                    badge="+12%"
-                    badgeType="positive"
+                    value={users?.total ?? 0}
+                    activeText={`${users?.active ?? 0} ACTIVE`}
                     icon={<Users className="w-5 h-5 text-blue-500 dark:text-blue-400" />}
                     color="bg-blue-50 dark:bg-blue-950/40"
                 />
                 <KPICard
                     title="Total Reports"
-                    value={reports?.total || '13'}
-                    activeText="OPEN"
-                    badge="-3%"
-                    badgeType="negative"
+                    value={reports?.total ?? 0}
+                    activeText={`${reports?.active ?? 0} ACTIVE`}
                     icon={<FileText className="w-5 h-5 text-purple-500 dark:text-purple-400" />}
                     color="bg-purple-50 dark:bg-purple-950/40"
                 />
                 <KPICard
                     title="Recovery Rate"
-                    value={`${reports?.recoveryRate || 100}%`}
-                    activeText={`${reports?.resolved || 10} RESOLVED`}
-                    badge="+8%"
-                    badgeType="positive"
+                    value={`${reports?.recoveryRate ?? 0}%`}
+                    activeText={`${resolvedCount} RESOLVED`}
                     icon={<Target className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />}
                     color="bg-emerald-50 dark:bg-emerald-950/40"
                 />
                 <KPICard
                     title="Match Engine Success"
-                    value={`${matches?.successRate || 92.3}%`}
-                    activeText={`${matches?.confirmed || 12} CONFIRMED`}
-                    badge="+15%"
-                    badgeType="positive"
+                    value={`${matches?.successRate ?? 0}%`}
+                    activeText={`${matches?.confirmed ?? 0} CONFIRMED`}
                     icon={<Bot className="w-5 h-5 text-amber-500 dark:text-amber-400" />}
                     color="bg-amber-50 dark:bg-amber-950/40"
                 />
@@ -244,7 +244,7 @@ const AdminDashboard = () => {
                             {/* Inner Circle Label Text */}
                             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-1">
                                 <span className="text-[40px] font-black text-slate-800 dark:text-white leading-none tracking-tighter">
-                                    {(reports.resolved || 10) + (matches.potential || 1) + (matches.rejected || 2)}
+                                    {totalCases}
                                 </span>
                                 <span className="text-[9px] font-extrabold tracking-[0.2em] text-slate-400 dark:text-stone-500 mt-1 uppercase">Total Cases</span>
                             </div>
@@ -254,21 +254,21 @@ const AdminDashboard = () => {
                         <div className="w-[45%] flex flex-col justify-center gap-4 text-[13px] font-bold shrink-0 pl-2">
                             <div className="flex flex-col gap-1">
                                 <span className="flex items-center gap-2 text-slate-700 dark:text-stone-200">
-                                    <span className="w-3 h-3 rounded-full bg-emerald-500 block shadow-[0_0_8px_rgba(16,185,129,0.4)]"></span> {reports.resolved || 10} Resolved
+                                    <span className="w-3 h-3 rounded-full bg-emerald-500 block shadow-[0_0_8px_rgba(16,185,129,0.4)]"></span> {resolvedCount} Resolved
                                 </span>
-                                <span className="text-slate-400 dark:text-stone-500 ml-5 font-semibold text-[11px]">[ 76.9% ]</span>
+                                <span className="text-slate-400 dark:text-stone-500 ml-5 font-semibold text-[11px]">[ {pct(resolvedCount)}% ]</span>
                             </div>
                             <div className="flex flex-col gap-1">
                                 <span className="flex items-center gap-2 text-slate-700 dark:text-stone-200">
-                                    <span className="w-3 h-3 rounded-full bg-amber-500 block shadow-[0_0_8px_rgba(245,158,11,0.4)]"></span> {matches.potential || 1} Pending
+                                    <span className="w-3 h-3 rounded-full bg-amber-500 block shadow-[0_0_8px_rgba(245,158,11,0.4)]"></span> {pendingCount} Pending
                                 </span>
-                                <span className="text-slate-400 dark:text-stone-500 ml-5 font-semibold text-[11px]">[ 7.7% ]</span>
+                                <span className="text-slate-400 dark:text-stone-500 ml-5 font-semibold text-[11px]">[ {pct(pendingCount)}% ]</span>
                             </div>
                             <div className="flex flex-col gap-1">
                                 <span className="flex items-center gap-2 text-slate-700 dark:text-stone-200">
-                                    <span className="w-3 h-3 rounded-full bg-sky-500 block shadow-[0_0_8px_rgba(14,165,233,0.4)]"></span> {matches.rejected || 2} Rejected
+                                    <span className="w-3 h-3 rounded-full bg-sky-500 block shadow-[0_0_8px_rgba(14,165,233,0.4)]"></span> {rejectedCount} Rejected
                                 </span>
-                                <span className="text-slate-400 dark:text-stone-500 ml-5 font-semibold text-[11px]">[ 15.4% ]</span>
+                                <span className="text-slate-400 dark:text-stone-500 ml-5 font-semibold text-[11px]">[ {pct(rejectedCount)}% ]</span>
                             </div>
                         </div>
                     </div>
@@ -344,8 +344,14 @@ const AdminDashboard = () => {
 
                         {/* Overlay Legend */}
                         <div className="absolute bottom-4 right-4 z-10 bg-white/90 dark:bg-stone-900/90 backdrop-blur text-xs font-bold px-3 py-2 rounded-xl shadow-lg border border-slate-200 dark:border-stone-700 text-slate-800 dark:text-stone-200 flex flex-col gap-1.5 pointer-events-none">
-                            <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-rose-500 block shadow-[0_0_8px_rgba(244,63,94,0.8)]"></span> High Activity</div>
-                            <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-amber-500 block shadow-[0_0_8px_rgba(245,158,11,0.8)]"></span> Med Activity</div>
+                            {heatmapPoints.length === 0 ? (
+                                <span className="text-slate-500 dark:text-stone-400">No GPS-tagged reports yet</span>
+                            ) : (
+                                <>
+                                    <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-rose-500 block shadow-[0_0_8px_rgba(244,63,94,0.8)]"></span> Lost Reports</div>
+                                    <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 block shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span> Found Reports</div>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>
