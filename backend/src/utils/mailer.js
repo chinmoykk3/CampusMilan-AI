@@ -1,16 +1,34 @@
 const nodemailer = require("nodemailer");
 
+const smtpPort = Number(process.env.SMTP_PORT) || 587;
+
 // Create a generic transporter (Replace with actual SMTP credentials globally as needed)
 // For local testing, this will just print the email to the console if it fails to bind.
 const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: process.env.SMTP_PORT || 587,
-    secure: false, // true for 465, false for other ports
+    port: smtpPort,
+    secure: smtpPort === 465, // true for 465, false for other ports
     auth: {
         user: process.env.SMTP_USER || "dummy@gmail.com",
         pass: process.env.SMTP_PASS || "dummypass"
     }
 });
+
+/**
+ * Dispatch an email via SMTP when configured, logging any error with context
+ * while preserving the console fallback.
+ */
+const dispatchMail = async (mailOptions, failureMessage) => {
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+        return;
+    }
+
+    try {
+        await transporter.sendMail(mailOptions);
+    } catch (error) {
+        console.error(`${failureMessage}:`, error.message);
+    }
+};
 
 const sendOTP = async (email, otp) => {
     // Console fallback mechanism - crucial so the user can literally "see" the OTP in the terminal
@@ -22,13 +40,12 @@ const sendOTP = async (email, otp) => {
     console.log(`Body: Your OTP is: ${otp}\n(It expires in 10 minutes)`);
     console.log(`================================\n`);
 
-    try {
-        if (process.env.SMTP_USER) {
-            await transporter.sendMail({
-                from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
-                to: email,
-                subject: "Verify Your CampusFind AI Account",
-                html: `
+    await dispatchMail(
+        {
+            from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject: "Verify Your CampusFind AI Account",
+            html: `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
                         <h2 style="color: #4f46e5;">Welcome to CampusFind AI</h2>
                         <p>You recently registered for an account. Please use the following One-Time Password sequence to verify your identity.</p>
@@ -40,11 +57,9 @@ const sendOTP = async (email, otp) => {
                         <p style="color: #64748b; font-size: 12px; margin-top: 20px;">This OTP will physically expire in 10 minutes.</p>
                     </div>
                 `
-            });
-        }
-    } catch (error) {
-        console.error("Mail dispatch failed (expected if SMTP not configured). Continuing with console fallback.");
-    }
+        },
+        "Mail dispatch failed. Continuing with console fallback"
+    );
 };
 
 const sendResolutionReport = async (email, itemName, itemType, status) => {
@@ -55,13 +70,12 @@ const sendResolutionReport = async (email, itemName, itemType, status) => {
     console.log(`Body: Your report for a ${itemType} item '${itemName}' has been marked as ${status.toUpperCase()}.`);
     console.log(`================================\n`);
 
-    try {
-        if (process.env.SMTP_USER) {
-            await transporter.sendMail({
-                from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
-                to: email,
-                subject: `CampusFind AI Case Status Update - ${itemName}`,
-                html: `
+    await dispatchMail(
+        {
+            from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject: `CampusFind AI Case Status Update - ${itemName}`,
+            html: `
                     <div style="font-family: 'Playfair Display', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
                         <h2 style="color: ${status === 'resolved' ? '#10b981' : '#f43f5e'};">Case ${status.toUpperCase()}</h2>
                         <p>Hello,</p>
@@ -76,11 +90,9 @@ const sendResolutionReport = async (email, itemName, itemType, status) => {
                         <p style="text-align: center; margin-top: 30px; font-size: 12px; color: #94a3b8;">CampusFind AI Telemetry System © 2026</p>
                     </div>
                 `
-            });
-        }
-    } catch (error) {
-        console.error("Mail dispatch failed. Continuing with console fallback.");
-    }
+        },
+        "Mail dispatch failed. Continuing with console fallback"
+    );
 };
 
 const sendMatchHandoffEmail = async (lostData, foundData) => {
@@ -93,13 +105,12 @@ const sendMatchHandoffEmail = async (lostData, foundData) => {
     console.log(`Body: A confirmed match has been established between '${lostData.itemName}' and '${foundData.itemName}'. Please arrange a handoff.`);
     console.log(`================================\n`);
 
-    try {
-        if (process.env.SMTP_USER) {
-            await transporter.sendMail({
-                from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
-                to: emails,
-                subject: `CampusFind AI - Official Match Handshake!`,
-                html: `
+    await dispatchMail(
+        {
+            from: `"CampusFind AI" <${process.env.SMTP_USER}>`,
+            to: emails,
+            subject: `CampusFind AI - Official Match Handshake!`,
+            html: `
                     <div style="font-family: 'Playfair Display', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
                         <h2 style="color: #4f46e5; text-align: center;">System Match Confirmed!</h2>
                         <p>Hello,</p>
@@ -121,11 +132,9 @@ const sendMatchHandoffEmail = async (lostData, foundData) => {
                         <p style="text-align: center; margin-top: 30px; font-size: 12px; color: #94a3b8;">Campusमिलन Telemetry System © 2026</p>
                     </div>
                 `
-            });
-        }
-    } catch (error) {
-        console.error("Handoff mail dispatch failed. Continuing with console fallback.");
-    }
+        },
+        "Handoff mail dispatch failed. Continuing with console fallback"
+    );
 };
 
 const sendPasswordResetOTP = async (email, otp) => {
@@ -136,13 +145,12 @@ const sendPasswordResetOTP = async (email, otp) => {
     console.log(`Body: Your password reset OTP is: ${otp}\n(It expires in 10 minutes)`);
     console.log(`================================\n`);
 
-    try {
-        if (process.env.SMTP_USER) {
-            await transporter.sendMail({
-                from: `"Campusमिलन Ai" <${process.env.SMTP_USER}>`,
-                to: email,
-                subject: "Reset Your Campusमिलन Password",
-                html: `
+    await dispatchMail(
+        {
+            from: `"Campusमिलन Ai" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject: "Reset Your Campusमिलन Password",
+            html: `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
                         <h2 style="color: #4f46e5;">Password Reset Request</h2>
                         <p>We received a request to reset your Campusमिलन account password. Use the One-Time Password below to proceed. If you did not request this, you can safely ignore this email.</p>
@@ -155,11 +163,9 @@ const sendPasswordResetOTP = async (email, otp) => {
                         <p style="text-align: center; margin-top: 30px; font-size: 12px; color: #94a3b8;">Campusमिलन Ai © 2026</p>
                     </div>
                 `
-            });
-        }
-    } catch (error) {
-        console.error("Password reset mail dispatch failed. OTP logged to console.");
-    }
+        },
+        "Password reset mail dispatch failed. OTP logged to console"
+    );
 };
 
 const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score) => {
@@ -171,13 +177,12 @@ const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score) 
     console.log(`Body: We found a potential match for '${lostItemName}'.`);
     console.log(`================================\n`);
 
-    try {
-        if (process.env.SMTP_USER) {
-            await transporter.sendMail({
-                from: `"Campusमिलन Ai" <${process.env.SMTP_USER}>`,
-                to: email,
-                subject: `High Probability Match for your ${lostItemName} (${percentage}%)`,
-                html: `
+    await dispatchMail(
+        {
+            from: `"Campusमिलन Ai" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject: `High Probability Match for your ${lostItemName} (${percentage}%)`,
+            html: `
                     <div style="font-family: 'Playfair Display', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
                         <h2 style="color: #4f46e5; text-align: center;">Potential Match Detected</h2>
                         <p>Hello,</p>
@@ -196,11 +201,9 @@ const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score) 
                         <p style="text-align: center; margin-top: 40px; font-size: 12px; color: #94a3b8;">Campusमिलन Telemetry System © 2026</p>
                     </div>
                 `
-            });
-        }
-    } catch (error) {
-        console.error("AI Match mail dispatch failed. Continuing with console fallback.", error.message);
-    }
+        },
+        "AI Match mail dispatch failed. Continuing with console fallback"
+    );
 };
 
 module.exports = {
