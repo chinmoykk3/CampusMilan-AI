@@ -29,21 +29,21 @@ export default function TabLayout() {
                 name="index"
                 options={{
                     title: 'Dashboard',
-                    tabBarIcon: ({ color, size }) => <Ionicons name="apps" size={size} color={color} />,
+                    tabBarIcon: ({ color, size }) => <Ionicons name="apps" size={size} color={typeof color === 'string' ? color : undefined} />,
                 }}
             />
             <Tabs.Screen
                 name="reports"
                 options={{
                     title: 'Telemetry',
-                    tabBarIcon: ({ color, size }) => <Ionicons name="pulse" size={size} color={color} />,
+                    tabBarIcon: ({ color, size }) => <Ionicons name="pulse" size={size} color={typeof color === 'string' ? color : undefined} />,
                 }}
             />
             <Tabs.Screen
                 name="profile"
                 options={{
                     title: 'ID Card',
-                    tabBarIcon: ({ color, size }) => <Ionicons name="card" size={size} color={color} />,
+                    tabBarIcon: ({ color, size }) => <Ionicons name="card" size={size} color={typeof color === 'string' ? color : undefined} />,
                 }}
             />
         </Tabs>

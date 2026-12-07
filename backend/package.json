@@ -1,7 +1,7 @@
 {
-  "name": "campusमिलन-ai-backend",
+  "name": "campus-search-ai-backend",
   "version": "1.0.0",
-  "description": "Backend API for Campusमिलन Ai",
+  "description": "Backend API for Campus Search AI",
   "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
@@ -10,7 +10,7 @@
     "test": "cross-env NODE_ENV=test jest --workerIdleMemoryLimit=512MB --detectOpenHandles"
   },
   "keywords": [
-    "campusमिलन",
+    "campus-search-ai",
     "lost-and-found",
     "mongodb",
     "express",

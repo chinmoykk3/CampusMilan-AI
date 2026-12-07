@@ -149,7 +149,7 @@ const DetailModal = ({ report, onClose }) => {
                                     <QrCode className="w-3.5 h-3.5" /> Smart Tag
                                 </p>
                                 <p className="text-sm font-medium text-slate-600 dark:text-stone-300 leading-snug">
-                                    Print this QR code and attach it to your actual item. If someone scans it, it instantly opens this report page in CampusFind AI!
+                                    Print this QR code and attach it to your actual item. If someone scans it, it instantly opens this report page in Campus Search AI!
                                 </p>
                             </div>
                             <div className="bg-white p-2 border border-slate-100 dark:border-stone-700 rounded-lg shadow-sm flex-shrink-0">

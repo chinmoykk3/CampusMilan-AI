@@ -32,7 +32,7 @@ const startServer = async () => {
 
     const server = httpServer.listen(env.port, () => {
       console.log("======================================");
-      console.log("        CAMPUSFIND AI BACKEND");
+      console.log("        CAMPUS SEARCH AI BACKEND");
       console.log("======================================");
       console.log(`🚀 Server: http://localhost:${env.port}`);
       console.log(`❤️  Health: http://localhost:${env.port}/api/health`);
@@ -58,7 +58,7 @@ const startServer = async () => {
 
     process.on("SIGTERM", () => shutdown("SIGTERM"));
   } catch (error) {
-    console.error("❌ Failed to start Campusमिलन Ai backend");
+    console.error("❌ Failed to start Campus Search AI backend");
 
     console.error(error);
 

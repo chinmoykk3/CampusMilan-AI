@@ -46,8 +46,9 @@ const getDashboardStats = async () => {
                     count: { $sum: 1 }
                 }
             },
+            { $sort: { _id: -1 } },
+            { $limit: 30 },
             { $sort: { _id: 1 } },
-            { $limit: 14 },
             { $project: { date: '$_id', count: 1, _id: 0 } }
         ]),
         Report.find({ "geoCoordinates.coordinates.1": { $exists: true } })

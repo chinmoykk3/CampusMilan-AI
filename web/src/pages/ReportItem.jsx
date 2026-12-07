@@ -409,7 +409,7 @@ const ReportItem = ({ defaultType = 'lost' }) => {
                                 </motion.div>
                                 <h2 className="text-3xl font-extrabold text-primary-900 dark:text-white mb-3 tracking-tight">Report Logged Successfully</h2>
                                 <p className="text-lg text-slate-600 dark:text-stone-400 mb-10 max-w-md font-medium">
-                                    The CampusFind AI engine is now mapping semantics and tracking your report globally. View live AI matches on your dashboard.
+                                    The Campus Search AI engine is now mapping semantics and tracking your report globally. View live AI matches on your dashboard.
                                 </p>
                                 <button
                                     onClick={() => navigate('/dashboard')}

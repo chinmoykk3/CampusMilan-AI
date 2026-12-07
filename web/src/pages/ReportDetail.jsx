@@ -172,7 +172,7 @@ const ReportDetail = () => {
                                     <QrCode className="w-3.5 h-3.5" /> Smart Tag
                                 </p>
                                 <p className="text-xs text-slate-600 dark:text-stone-300 font-medium">
-                                    Scan this tag with the Campusमिलन mobile app or camera to open this report directly.
+                                    Scan this tag with the Campus Search AI mobile app or camera to open this report directly.
                                 </p>
                             </div>
                             <div className="bg-white p-2 rounded-lg border border-slate-200 shrink-0">

@@ -45,7 +45,7 @@ const Login = () => {
                         <MapPin className="h-6 w-6" />
                     </div>
                     <h2 className="text-3xl font-extrabold text-primary-900 dark:text-white tracking-tight">Welcome Back</h2>
-                    <p className="text-slate-600 dark:text-stone-400 mt-2 font-medium">Sign in to your CampusFind AI account</p>
+                    <p className="text-slate-600 dark:text-stone-400 mt-2 font-medium">Sign in to your Campus Search AI account</p>
                 </div>
 
                 {(error || localError) && (

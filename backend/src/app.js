@@ -101,7 +101,7 @@ app.use("/api", apiLimiter);
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "Campusमिलन Ai API",
+    message: "Campus Search AI API",
     version: "1.0.0",
   });
 });
@@ -110,7 +110,7 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     status: "healthy",
-    service: "campusमिलन-ai-backend",
+    service: "campus-search-ai-backend",
     timestamp: new Date().toISOString(),
   });
 });

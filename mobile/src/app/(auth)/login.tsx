@@ -56,7 +56,7 @@ export default function LoginScreen() {
             style={tw`flex-1 bg-sky-200`}
             resizeMode="cover"
         >
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle="light-content" />
             {/* Extremely light dim just to ensure white readable */}
             <View style={tw`absolute inset-0 bg-black/10`} />
 
@@ -86,8 +86,8 @@ export default function LoginScreen() {
                                 <View style={tw`mb-3`}>{getLogo()}</View>
 
                                 <View style={tw`flex-row items-center justify-center`}>
-                                    <Text style={tw`text-[34px] font-black text-white tracking-tight`}>Campus</Text>
-                                    <Text style={tw`text-[34px] font-black text-purple-300 tracking-tight`}>Find</Text>
+                                    <Text style={tw`text-[34px] font-black text-white tracking-tight`}>Campus </Text>
+                                    <Text style={tw`text-[34px] font-black text-purple-300 tracking-tight`}>Search AI</Text>
                                 </View>
                                 <Text style={tw`text-white/95 text-xs font-bold tracking-widest uppercase mt-1 drop-shadow-md`}>Connect. Recover. Return.</Text>
                             </View>
@@ -101,7 +101,7 @@ export default function LoginScreen() {
                                         <Text style={tw`text-indigo-600 text-2xl font-black tracking-tight`}>Login</Text>
                                         <Ionicons name="paper-plane-outline" size={28} color="#8b5cf6" style={tw`absolute right-0 top-0 -rotate-12`} />
                                     </View>
-                                    <Text style={tw`text-slate-500 font-medium text-sm mt-1.5`}>Sign in to your Campusमिलन account</Text>
+                                    <Text style={tw`text-slate-500 font-medium text-sm mt-1.5`}>Sign in to your Campus Search AI account</Text>
                                 </View>
 
                                 {error && (

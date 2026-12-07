@@ -50,7 +50,7 @@ const runTest = async () => {
         );
 
         console.log(
-            "CAMPUSमिलन AI MATCH TEST"
+            "CAMPUS SEARCH AI MATCH TEST"
         );
 
         console.log(

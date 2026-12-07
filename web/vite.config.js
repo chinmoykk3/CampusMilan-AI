@@ -14,8 +14,8 @@ export default defineConfig({
         enabled: true,
       },
       manifest: {
-        name: 'Campusमिलन Ai',
-        short_name: 'Campusमिलन',
+        name: 'Campus Search AI',
+        short_name: 'Campus Search',
         description: 'Intelligent, automated Lost and Found platform',
         theme_color: '#ffffff',
         background_color: '#ffffff',
