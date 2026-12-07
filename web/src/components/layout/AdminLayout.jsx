@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, LogOut, Settings, Database, Tags, MapPin, ShieldCheck, BellRing, BarChart3, ShieldAlert, Menu, X, ArrowLeft, Radar } from 'lucide-react';
+import { Users, LogOut, Settings, Database, Tags, MapPin, ShieldCheck, BellRing, BarChart3, ShieldAlert, Menu, X, ArrowLeft, Radar, QrCode } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import api from '../../api/axios';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -56,6 +56,7 @@ const AdminLayout = () => {
         { path: '/admin/locations', icon: <MapPin className="w-5 h-5" />, name: 'Locations' },
         { path: '/admin/notifications', icon: <BellRing className="w-5 h-5" />, name: 'Broadcasts', badge: unreadCount },
         { path: '/admin/audit', icon: <ShieldCheck className="w-5 h-5" />, name: 'Audit Logs' },
+        { path: '/kiosk', icon: <QrCode className="w-5 h-5" />, name: 'Room QR Kiosk' },
         { path: '/admin/settings', icon: <Settings className="w-5 h-5" />, name: 'Settings' },
     ];
 

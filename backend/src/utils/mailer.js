@@ -97,12 +97,15 @@ const sendResolutionReport = async (email, itemName, itemType, status) => {
 
 const sendMatchHandoffEmail = async (lostData, foundData) => {
     const emails = [lostData.email, foundData.email].filter(Boolean);
+    const lockerText = foundData.lockerNumber
+        ? `Shelf / Locker #${foundData.lockerNumber} (Lost & Found Room)`
+        : "Pending shelf drop-off at Lost & Found Room";
 
     console.log(`\n================================`);
     console.log(`🤝 MATCH CONFIRMATION & HANDOFF PROTOCOL`);
     console.log(`To: ${emails.join(", ")}`);
     console.log(`Subject: Campus Search AI - Official Match Handshake!`);
-    console.log(`Body: A confirmed match has been established between '${lostData.itemName}' and '${foundData.itemName}'. Please arrange a handoff.`);
+    console.log(`Body: A confirmed match has been established between '${lostData.itemName}' and '${foundData.itemName}'. Storage: ${lockerText}.`);
     console.log(`================================\n`);
 
     await dispatchMail(
@@ -112,11 +115,19 @@ const sendMatchHandoffEmail = async (lostData, foundData) => {
             subject: `Campus Search AI - Official Match Handshake!`,
             html: `
                     <div style="font-family: 'Playfair Display', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
-                        <h2 style="color: #4f46e5; text-align: center;">System Match Confirmed!</h2>
+                        <h2 style="color: #064e3b; text-align: center;">System Match Confirmed!</h2>
                         <p>Hello,</p>
-                        <p>Our semantic AI engine and administrative team have officially confirmed a match between two active reports. An impending handoff is now authorized.</p>
+                        <p>Our semantic AI engine and verification workflow have confirmed a match between two active reports.</p>
+
+                        ${foundData.lockerNumber ? `
+                        <div style="background: #ecfdf5; border: 2px solid #064e3b; border-radius: 10px; padding: 16px; margin: 18px 0; text-align: center;">
+                            <div style="font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #065f46;">Pickup Location — Lost &amp; Found Room</div>
+                            <div style="font-size: 24px; font-weight: 800; color: #064e3b; margin-top: 4px;">Shelf / Locker #${foundData.lockerNumber}</div>
+                            ${foundData.foundCode ? `<div style="font-size: 12px; color: #047857; margin-top: 4px;">Found Item ID: <strong>${foundData.foundCode}</strong></div>` : ""}
+                        </div>
+                        ` : ""}
                         
-                        <div style="background: #f8fafc; padding: 20px; margin: 20px 0; border-left: 4px solid #6366f1;">
+                        <div style="background: #f8fafc; padding: 20px; margin: 20px 0; border-left: 4px solid #064e3b;">
                             <h3 style="margin-top: 0; color: #334155;">Lost Report Details</h3>
                             <strong>Item:</strong> ${lostData.itemName}<br/>
                             <strong>Reporter Contact:</strong> ${lostData.email}
@@ -125,10 +136,15 @@ const sendMatchHandoffEmail = async (lostData, foundData) => {
                             
                             <h3 style="margin-top: 0; color: #334155;">Found Report Details</h3>
                             <strong>Item:</strong> ${foundData.itemName}<br/>
+                            ${foundData.foundCode ? `<strong>Found Item ID:</strong> ${foundData.foundCode}<br/>` : ""}
+                            <strong>Storage Shelf:</strong> ${lockerText}<br/>
                             <strong>Reporter Contact:</strong> ${foundData.email}
                         </div>
                         
-                        <p style="color: #64748b; font-size: 14px;">Both parties receive this exact email. Please use the contact details provided above to communicate directly and arrange a secure physical exchange of the item.</p>
+                        <p style="color: #64748b; font-size: 14px;">${foundData.lockerNumber
+                            ? `You can collect the item from <strong>Shelf / Locker #${foundData.lockerNumber}</strong> in the Lost &amp; Found Room, or reach out using the contact details above.`
+                            : "Both parties receive this email. Please use the contact details provided above (or check for locker placement updates) to arrange recovery."
+                        }</p>
                         <p style="text-align: center; margin-top: 30px; font-size: 12px; color: #94a3b8;">Campus Search AI Telemetry System © 2026</p>
                     </div>
                 `
@@ -168,35 +184,55 @@ const sendPasswordResetOTP = async (email, otp) => {
     );
 };
 
-const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score) => {
+const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score, options = {}) => {
+    const { lockerNumber = null, foundCode = null } = options;
     const percentage = Math.round(score * 100);
+    const lockerText = lockerNumber
+        ? `Shelf / Locker #${lockerNumber} (Lost & Found Room)`
+        : "Not yet placed on a locker shelf";
+
     console.log(`\n================================`);
     console.log(`🤖 AI MATCH ALERT INTERCEPTED`);
     console.log(`To: ${email}`);
     console.log(`Subject: Campus Search AI - Potential Match Found! (${percentage}%)`);
-    console.log(`Body: We found a potential match for '${lostItemName}'.`);
+    console.log(`Body: We found a potential match for '${lostItemName}'. Storage: ${lockerText}.`);
     console.log(`================================\n`);
 
     await dispatchMail(
         {
             from: `"Campus Search AI" <${process.env.SMTP_USER}>`,
             to: email,
-            subject: `High Probability Match for your ${lostItemName} (${percentage}%)`,
+            subject: lockerNumber
+                ? `Match Found for ${lostItemName} (${percentage}%) — Locker #${lockerNumber}`
+                : `High Probability Match for your ${lostItemName} (${percentage}%)`,
             html: `
                     <div style="font-family: 'Playfair Display', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
-                        <h2 style="color: #4f46e5; text-align: center;">Potential Match Detected</h2>
+                        <h2 style="color: #064e3b; text-align: center;">Potential Match Detected</h2>
                         <p>Hello,</p>
-                        <p>Our multimodal AI engine just completed a scan and discovered a <strong>${percentage}% similar</strong> item reported on campus that heavily overlaps with your missing item.</p>
+                        <p>Our multimodal AI engine discovered a <strong>${percentage}% similar</strong> found item that closely matches your missing item report.</p>
+
+                        ${lockerNumber ? `
+                        <div style="background: #ecfdf5; border: 2px solid #064e3b; border-radius: 10px; padding: 16px; margin: 18px 0; text-align: center;">
+                            <div style="font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #065f46;">Lost &amp; Found Room Shelf Location</div>
+                            <div style="font-size: 24px; font-weight: 800; color: #064e3b; margin-top: 4px;">Shelf / Locker #${lockerNumber}</div>
+                            ${foundCode ? `<div style="font-size: 12px; color: #047857; margin-top: 4px;">Found Item ID: <strong>${foundCode}</strong></div>` : ""}
+                        </div>
+                        ` : ""}
                         
-                        <div style="background: #f8fafc; padding: 20px; margin: 20px 0; border-left: 4px solid #6366f1;">
+                        <div style="background: #f8fafc; padding: 20px; margin: 20px 0; border-left: 4px solid #064e3b;">
                             <strong>Your Lost Item:</strong> ${lostItemName}<br/>
-                            <strong>Matched Item:</strong> ${foundItemName}<br/>
+                            <strong>Matched Found Item:</strong> ${foundItemName}<br/>
+                            ${foundCode ? `<strong>Found Item ID:</strong> ${foundCode}<br/>` : ""}
+                            <strong>Shelf / Locker:</strong> ${lockerText}<br/>
                             <strong>Confidence Score:</strong> ${percentage}%
                         </div>
                         
-                        <p style="color: #64748b; font-size: 14px;">Please login to your Campus Search AI Dashboard immediately to review the image, exact location radius, and semantic similarity breakdowns.</p>
+                        <p style="color: #64748b; font-size: 14px;">${lockerNumber
+                            ? `Please review the match on your dashboard and head to <strong>Shelf / Locker #${lockerNumber}</strong> in the Lost &amp; Found Room to verify and claim your item.`
+                            : "Please log in to your Campus Search AI Dashboard to review the image, location, and similarity breakdown."
+                        }</p>
                         
-                        <a href="http://localhost:5173/dashboard" style="display:inline-block; padding: 12px 24px; background-color: #4f46e5; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 15px;">Review Match Dashboard</a>
+                        <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/matches" style="display:inline-block; padding: 12px 24px; background-color: #064e3b; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 15px;">Review Matches</a>
 
                         <p style="text-align: center; margin-top: 40px; font-size: 12px; color: #94a3b8;">Campus Search AI Telemetry System © 2026</p>
                     </div>
@@ -206,10 +242,55 @@ const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score) 
     );
 };
 
+const sendLockerPlacementEmail = async (email, { lostItemName, foundItemName, lockerNumber, foundCode, score }) => {
+    const percentage = score ? Math.round(score * 100) : null;
+    console.log(`\n================================`);
+    console.log(`🗄️ LOCKER SHELF ALERT INTERCEPTED`);
+    console.log(`To: ${email}`);
+    console.log(`Subject: Your Matched Item Placed in Shelf / Locker #${lockerNumber}`);
+    console.log(`Body: '${foundItemName}' matched to your lost '${lostItemName}' is now in Shelf / Locker #${lockerNumber}.`);
+    console.log(`================================\n`);
+
+    await dispatchMail(
+        {
+            from: `"Campus Search AI" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject: `Item Ready in Shelf / Locker #${lockerNumber} — ${lostItemName}`,
+            html: `
+                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                        <h2 style="color: #064e3b; text-align: center;">Your Matched Item Is in a Locker</h2>
+                        <p>Hello,</p>
+                        <p>A found item matching your lost report has just been checked into the Lost &amp; Found Room and placed on a shelf:</p>
+
+                        <div style="background: #ecfdf5; border: 2px solid #064e3b; border-radius: 10px; padding: 18px; margin: 18px 0; text-align: center;">
+                            <div style="font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #065f46;">Lost &amp; Found Room</div>
+                            <div style="font-size: 28px; font-weight: 800; color: #064e3b; margin-top: 4px;">Shelf / Locker #${lockerNumber}</div>
+                            ${foundCode ? `<div style="font-size: 12px; color: #047857; margin-top: 4px;">Found Item ID: <strong>${foundCode}</strong></div>` : ""}
+                        </div>
+
+                        <div style="background: #f8fafc; padding: 16px; margin: 18px 0; border-left: 4px solid #064e3b;">
+                            <strong>Your Lost Report:</strong> ${lostItemName}<br/>
+                            <strong>Matched Found Item:</strong> ${foundItemName}<br/>
+                            ${percentage !== null ? `<strong>AI Match Confidence:</strong> ${percentage}%<br/>` : ""}
+                            <strong>Shelf Location:</strong> Locker #${lockerNumber} (of 100)
+                        </div>
+
+                        <p style="color: #64748b; font-size: 14px;">Visit the Lost &amp; Found Room and check <strong>Shelf / Locker #${lockerNumber}</strong> to confirm and collect your item.</p>
+
+                        <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/matches" style="display:inline-block; padding: 12px 24px; background-color: #064e3b; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 12px;">View Match Details</a>
+                        <p style="text-align: center; margin-top: 32px; font-size: 12px; color: #94a3b8;">Campus Search AI © 2026</p>
+                    </div>
+                `
+        },
+        "Locker placement mail dispatch failed. Continuing with console fallback"
+    );
+};
+
 module.exports = {
     sendOTP,
     sendResolutionReport,
     sendMatchHandoffEmail,
     sendPasswordResetOTP,
-    sendAIMatchAlertEmail
+    sendAIMatchAlertEmail,
+    sendLockerPlacementEmail
 };

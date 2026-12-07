@@ -175,4 +175,94 @@ describe('Reports, Matching & Notifications API', () => {
         expect(confirmRes.status).toBe(200);
         expect(confirmRes.body.data.status).toBe('confirmed');
     });
+
+    it('supports kiosk found-item lookup, 100-locker assignment, occupancy conflicts, and lost-owner notifications', async () => {
+        const lostRes = await request(app)
+            .post('/api/reports')
+            .set('Authorization', `Bearer ${ownerLost.token}`)
+            .send({
+                type: 'lost',
+                itemName: 'Silver Dell XPS',
+                categoryId: category._id.toString(),
+                locationId: location._id.toString(),
+                description: 'Silver Dell XPS laptop lost near Main Library study tables',
+                identifyingCharacteristics: ['silver', 'Dell XPS'],
+                date: '2026-12-01',
+                time: '10:00',
+            });
+
+        expect(lostRes.status).toBe(201);
+        expect(lostRes.body.data.report.foundCode).toBeNull();
+
+        const foundRes1 = await request(app)
+            .post('/api/reports')
+            .set('Authorization', `Bearer ${ownerFound.token}`)
+            .send({
+                type: 'found',
+                itemName: 'Silver Dell XPS',
+                categoryId: category._id.toString(),
+                locationId: location._id.toString(),
+                description: 'Silver Dell XPS laptop found near Main Library study tables',
+                identifyingCharacteristics: ['silver', 'Dell XPS'],
+                date: '2026-12-01',
+                time: '10:30',
+            });
+
+        expect(foundRes1.status).toBe(201);
+        const found1 = foundRes1.body.data.report;
+        expect(found1.foundCode).toMatch(/^FND-[A-F0-9]{6}$/);
+
+        // Lost report ID cannot be used on found-item kiosk
+        const lostLookup = await request(app).get(`/api/reports/kiosk/${lostRes.body.data.report._id}`);
+        expect(lostLookup.status).toBe(400);
+
+        // Kiosk lookup works without auth and exposes no PII (userId absent)
+        const kioskRes = await request(app).get(`/api/reports/kiosk/${found1.foundCode}`);
+        expect(kioskRes.status).toBe(200);
+        expect(kioskRes.body.data.report.foundCode).toBe(found1.foundCode);
+        expect(kioskRes.body.data.report.userId).toBeUndefined();
+        expect(kioskRes.body.data.totalLockers).toBe(100);
+        expect(kioskRes.body.data.suggestedLocker).toBe(1);
+
+        // Assign Locker #17 via kiosk -> notifies matched lost owner
+        const assignRes = await request(app)
+            .post(`/api/reports/kiosk/${found1.foundCode}/assign-locker`)
+            .send({ lockerNumber: 17 });
+        expect(assignRes.status).toBe(200);
+        expect(assignRes.body.data.report.lockerNumber).toBe(17);
+
+        const lockerNotifs = await Notification.find({
+            userId: ownerLost.user._id,
+            title: 'Item Placed in Locker #17',
+        }).lean();
+        expect(lockerNotifs).toHaveLength(1);
+        expect(lockerNotifs[0].message).toContain('Shelf / Locker #17');
+
+        // Second found item cannot take already occupied Locker #17
+        const foundRes2 = await request(app)
+            .post('/api/reports')
+            .set('Authorization', `Bearer ${outsider.token}`)
+            .send({
+                type: 'found',
+                itemName: 'Blue Water Bottle',
+                categoryId: category._id.toString(),
+                locationId: location._id.toString(),
+                description: 'Insulated blue bottle found near Main Library desk',
+                date: '2026-12-01',
+            });
+        expect(foundRes2.status).toBe(201);
+        const found2 = foundRes2.body.data.report;
+
+        const conflictRes = await request(app)
+            .post(`/api/reports/kiosk/${found2._id}/assign-locker`)
+            .send({ lockerNumber: 17 });
+        expect(conflictRes.status).toBe(409);
+
+        // Next auto-suggested open locker can be assigned
+        const autoAssignRes = await request(app)
+            .post(`/api/reports/kiosk/${found2.foundCode}/assign-locker`)
+            .send({});
+        expect(autoAssignRes.status).toBe(200);
+        expect(autoAssignRes.body.data.report.lockerNumber).toBe(1);
+    });
 });

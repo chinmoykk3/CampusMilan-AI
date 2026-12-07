@@ -58,8 +58,9 @@ export default function ReportDetailsScreen() {
         );
     }
 
-    const { type, itemName, description, status, images, locationId, categoryId, identifyingCharacteristics, date, time } = report;
+    const { type, itemName, description, status, images, locationId, categoryId, identifyingCharacteristics, date, time, foundCode, lockerNumber } = report;
     const isFound = type === 'found';
+    const effectiveFoundCode = foundCode || (report._id ? `FND-${String(report._id).slice(-6).toUpperCase()}` : null);
     const imageUrl = resolveAssetUrl(images?.[0]?.url);
 
     return (
@@ -145,6 +146,36 @@ export default function ReportDetailsScreen() {
                     </View>
 
                     <Text style={[tw`font-extrabold text-2xl mb-4`, { color: COLORS.text }]}>{itemName}</Text>
+
+                    {isFound && (
+                        <View
+                            style={[
+                                tw`rounded-xl p-3.5 mb-4 flex-row items-center justify-between`,
+                                {
+                                    backgroundColor: COLORS.foundBg,
+                                    borderWidth: 1,
+                                    borderColor: COLORS.foundBorder,
+                                },
+                            ]}
+                        >
+                            <View>
+                                <Text style={[tw`text-[10px] font-bold uppercase tracking-wider`, { color: COLORS.found }]}>
+                                    Found Item ID
+                                </Text>
+                                <Text style={[tw`font-extrabold text-base mt-0.5`, { color: COLORS.text }]}>
+                                    {effectiveFoundCode}
+                                </Text>
+                            </View>
+                            <View style={tw`items-end`}>
+                                <Text style={[tw`text-[10px] font-bold uppercase tracking-wider`, { color: COLORS.found }]}>
+                                    Room Shelf
+                                </Text>
+                                <Text style={[tw`font-extrabold text-sm mt-0.5`, { color: COLORS.text }]}>
+                                    {lockerNumber ? `Locker #${lockerNumber}` : 'At Kiosk Drop-off'}
+                                </Text>
+                            </View>
+                        </View>
+                    )}
 
                     <View
                         style={[

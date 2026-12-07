@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
-import { Loader2, Mail, CheckCircle, XCircle, Sparkles, AlignLeft, ShieldCheck, Search, Image as ImageIcon } from 'lucide-react';
+import { Loader2, Mail, CheckCircle, XCircle, Sparkles, AlignLeft, ShieldCheck, Search, Image as ImageIcon, Archive } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const BACKEND = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
@@ -140,9 +140,16 @@ const Matches = () => {
                                             {/* Found Report Card */}
                                             <div className="bg-slate-50 dark:bg-stone-800/50 p-6 rounded-xl border border-slate-200 dark:border-stone-700 relative overflow-hidden">
                                                 <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500"></div>
-                                                <div className="flex items-center gap-2 mb-4 text-emerald-600 dark:text-emerald-400">
-                                                    <ShieldCheck className="w-4 h-4" />
-                                                    <span className="text-xs font-bold uppercase tracking-widest">Found Report Context</span>
+                                                <div className="flex items-center justify-between gap-2 mb-4">
+                                                    <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+                                                        <ShieldCheck className="w-4 h-4" />
+                                                        <span className="text-xs font-bold uppercase tracking-widest">Found Report Context</span>
+                                                    </div>
+                                                    {match.foundReportId?.lockerNumber && (
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-[#064E3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-extrabold">
+                                                            <Archive className="w-3 h-3" /> Shelf / Locker #{match.foundReportId.lockerNumber}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-start gap-4">
                                                     {resolveImageUrl(match.foundReportId?.images?.[0]?.url) && (

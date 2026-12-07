@@ -1,9 +1,98 @@
+const crypto = require("crypto");
 const mongoose = require("mongoose");
 
 const Report = require("../models/Report");
 const Category = require("../models/Category");
 const Location = require("../models/Location");
 const AuditLog = require("../models/AuditLog");
+const Match = require("../models/Match");
+const Notification = require("../models/Notification");
+const { sendLockerPlacementEmail } = require("../utils/mailer");
+
+const TOTAL_LOCKERS = 100;
+
+const generateUniqueFoundCode = async () => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
+        const code = `FND-${suffix}`;
+        const existing = await Report.exists({ foundCode: code });
+        if (!existing) return code;
+    }
+    return `FND-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+};
+
+const getLockerOccupancy = async (excludeReportId = null) => {
+    const query = {
+        type: "found",
+        status: "active",
+        lockerNumber: { $gte: 1, $lte: TOTAL_LOCKERS },
+    };
+    if (excludeReportId) {
+        query._id = { $ne: excludeReportId };
+    }
+
+    const docs = await Report.find(query).select("lockerNumber").lean();
+    const occupiedSet = new Set(docs.map((d) => d.lockerNumber));
+    const occupiedLockers = Array.from(occupiedSet).sort((a, b) => a - b);
+
+    let suggestedLocker = null;
+    for (let num = 1; num <= TOTAL_LOCKERS; num++) {
+        if (!occupiedSet.has(num)) {
+            suggestedLocker = num;
+            break;
+        }
+    }
+
+    return { occupiedLockers, suggestedLocker, occupiedSet };
+};
+
+const notifyMatchesForLockerPlacement = async (foundReport) => {
+    if (!foundReport?.lockerNumber) return;
+
+    try {
+        const matches = await Match.find({
+            foundReportId: foundReport._id,
+            status: { $in: ["potential", "confirmed"] },
+        })
+            .populate({
+                path: "lostReportId",
+                select: "itemName userId",
+                populate: { path: "userId", select: "email" },
+            })
+            .lean();
+
+        const effectiveCode =
+            foundReport.foundCode ||
+            `FND-${foundReport._id.toString().slice(-6).toUpperCase()}`;
+
+        for (const match of matches) {
+            const lostReport = match.lostReportId;
+            const lostOwner = lostReport?.userId;
+            if (!lostOwner?._id) continue;
+
+            await Notification.create({
+                userId: lostOwner._id,
+                type: "potential_match",
+                title: `Item Placed in Locker #${foundReport.lockerNumber}`,
+                message: `Your matched "${lostReport.itemName}" (${foundReport.itemName}) has been placed in Shelf / Locker #${foundReport.lockerNumber} in the Lost & Found Room.`,
+                relatedReportId: lostReport._id,
+                relatedMatchId: match._id,
+            });
+
+            if (lostOwner.email) {
+                sendLockerPlacementEmail(lostOwner.email, {
+                    lostItemName: lostReport.itemName,
+                    foundItemName: foundReport.itemName,
+                    lockerNumber: foundReport.lockerNumber,
+                    foundCode: effectiveCode,
+                    score: match.scores?.overall ?? null,
+                }).catch(console.error);
+            }
+        }
+    } catch (err) {
+        console.error("Locker placement notification error:", err.message);
+    }
+};
 
 const validateObjectId = (id, fieldName) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -108,6 +197,10 @@ const createReport = async ({
         images: Array.isArray(images) ? images : [],
         status: "active",
     };
+
+    if (type === "found") {
+        reportData.foundCode = await generateUniqueFoundCode();
+    }
 
     if (latitude !== undefined && longitude !== undefined) {
         reportData.geoCoordinates = {
@@ -452,7 +545,39 @@ const updateReport = async ({
         }
     }
 
+    let lockerChanged = false;
+    if (
+        role === "admin" &&
+        report.type === "found" &&
+        updates.lockerNumber !== undefined
+    ) {
+        if (updates.lockerNumber === null || updates.lockerNumber === "") {
+            report.lockerNumber = null;
+            report.lockerAssignedAt = null;
+        } else {
+            const parsedLocker = Number(updates.lockerNumber);
+            if (!Number.isInteger(parsedLocker) || parsedLocker < 1 || parsedLocker > TOTAL_LOCKERS) {
+                const error = new Error(`Locker number must be an integer between 1 and ${TOTAL_LOCKERS}.`);
+                error.statusCode = 400;
+                throw error;
+            }
+            const { occupiedSet } = await getLockerOccupancy(report._id);
+            if (occupiedSet.has(parsedLocker)) {
+                const error = new Error(`Locker #${parsedLocker} is currently occupied by another active found item.`);
+                error.statusCode = 409;
+                throw error;
+            }
+            lockerChanged = report.lockerNumber !== parsedLocker;
+            report.lockerNumber = parsedLocker;
+            report.lockerAssignedAt = new Date();
+        }
+    }
+
     await report.save();
+
+    if (lockerChanged) {
+        await notifyMatchesForLockerPlacement(report);
+    }
 
     return Report.findById(report._id)
         .populate(
@@ -535,10 +660,172 @@ const deleteReport = async ({
     };
 };
 
+const formatKioskReport = (report) => ({
+    _id: report._id,
+    foundCode:
+        report.foundCode ||
+        `FND-${report._id.toString().slice(-6).toUpperCase()}`,
+    type: report.type,
+    itemName: report.itemName,
+    categoryName: report.categoryId?.name || null,
+    locationId: report.locationId
+        ? {
+              _id: report.locationId._id,
+              name: report.locationId.name,
+              building: report.locationId.building || null,
+              area: report.locationId.area || null,
+          }
+        : null,
+    date: report.date,
+    status: report.status,
+    lockerNumber: report.lockerNumber || null,
+    lockerAssignedAt: report.lockerAssignedAt || null,
+});
+
+const resolveFoundReportByCode = async (rawCode) => {
+    const trimmed = String(rawCode || "").trim();
+    if (!trimmed) {
+        const error = new Error("Please enter a Found Item ID.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const upper = trimmed.toUpperCase();
+    const withPrefix = upper.startsWith("FND-") ? upper : `FND-${upper}`;
+    const hexPart = upper.replace(/^FND-/, "");
+
+    let report = null;
+
+    if (/^[a-fA-F0-9]{24}$/.test(trimmed)) {
+        report = await Report.findById(trimmed)
+            .populate("categoryId", "name")
+            .populate("locationId", "name building area");
+    } else {
+        report = await Report.findOne({
+            $or: [{ foundCode: withPrefix }, { foundCode: upper }],
+        })
+            .populate("categoryId", "name")
+            .populate("locationId", "name building area");
+
+        if (!report && /^[A-F0-9]{6,23}$/.test(hexPart)) {
+            const tail = hexPart.toLowerCase();
+            const candidates = await Report.find({
+                type: "found",
+                status: "active",
+            })
+                .populate("categoryId", "name")
+                .populate("locationId", "name building area");
+
+            const matches = candidates.filter((doc) =>
+                doc._id.toString().toLowerCase().endsWith(tail)
+            );
+            if (matches.length === 1) {
+                report = matches[0];
+            } else if (matches.length > 1) {
+                const error = new Error(
+                    "Multiple found items match that short ID. Please enter the full Found Item ID."
+                );
+                error.statusCode = 409;
+                throw error;
+            }
+        }
+    }
+
+    if (!report) {
+        const error = new Error("No Found item report matched that ID.");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    if (report.type !== "found") {
+        const error = new Error("Only Found item reports can print a locker QR tag.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (report.status !== "active") {
+        const error = new Error(`This Found item report is already ${report.status}.`);
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return report;
+};
+
+const getKioskFoundReport = async (code) => {
+    const report = await resolveFoundReportByCode(code);
+    const { occupiedLockers, suggestedLocker } = await getLockerOccupancy(report._id);
+
+    return {
+        report: formatKioskReport(report),
+        occupiedLockers,
+        suggestedLocker,
+        totalLockers: TOTAL_LOCKERS,
+    };
+};
+
+const assignKioskLocker = async (code, requestedLockerNumber) => {
+    const report = await resolveFoundReportByCode(code);
+    const { occupiedLockers, suggestedLocker, occupiedSet } = await getLockerOccupancy(report._id);
+
+    let targetLocker;
+    if (
+        requestedLockerNumber === undefined ||
+        requestedLockerNumber === null ||
+        requestedLockerNumber === ""
+    ) {
+        targetLocker = report.lockerNumber || suggestedLocker;
+    } else {
+        targetLocker = Number(requestedLockerNumber);
+    }
+
+    if (!targetLocker || !Number.isInteger(targetLocker) || targetLocker < 1 || targetLocker > TOTAL_LOCKERS) {
+        const error = new Error(
+            suggestedLocker === null
+                ? `All ${TOTAL_LOCKERS} lockers are currently occupied.`
+                : `Locker number must be between 1 and ${TOTAL_LOCKERS}.`
+        );
+        error.statusCode = suggestedLocker === null ? 409 : 400;
+        throw error;
+    }
+
+    if (occupiedSet.has(targetLocker)) {
+        const error = new Error(
+            `Locker #${targetLocker} is already occupied.${suggestedLocker ? ` Try Locker #${suggestedLocker} instead.` : ""}`
+        );
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const previousLocker = report.lockerNumber || null;
+
+    if (!report.foundCode) {
+        report.foundCode = `FND-${report._id.toString().slice(-6).toUpperCase()}`;
+    }
+    report.lockerNumber = targetLocker;
+    report.lockerAssignedAt = new Date();
+    await report.save();
+
+    if (previousLocker !== targetLocker) {
+        await notifyMatchesForLockerPlacement(report);
+    }
+
+    const updatedOccupancy = await getLockerOccupancy(report._id);
+
+    return {
+        report: formatKioskReport(report),
+        occupiedLockers: updatedOccupancy.occupiedLockers,
+        suggestedLocker: updatedOccupancy.suggestedLocker,
+        totalLockers: TOTAL_LOCKERS,
+    };
+};
+
 module.exports = {
     createReport,
     listReports,
     getReportById,
     updateReport,
     deleteReport,
+    getKioskFoundReport,
+    assignKioskLocker,
 };

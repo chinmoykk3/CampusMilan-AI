@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, MapPin, AlignLeft, Calendar, Tag, ArrowRight, CheckCircle2, Loader2, Info, Navigation2 } from 'lucide-react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { Camera, MapPin, AlignLeft, Calendar, Tag, ArrowRight, CheckCircle2, Loader2, Info, Navigation2, Copy, QrCode } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -64,6 +64,7 @@ const ReportItem = ({ defaultType = 'lost' }) => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [imageFile, setImageFile] = useState(null);
     const [locateTrigger, setLocateTrigger] = useState(0);
+    const [createdReport, setCreatedReport] = useState(null);
 
     const [formData, setFormData] = useState({
         itemName: '',
@@ -151,11 +152,12 @@ const ReportItem = ({ defaultType = 'lost' }) => {
                 submitData.append('image', imageFile);
             }
 
-            await api.post('/reports', submitData, {
+            const res = await api.post('/reports', submitData, {
                 headers: {
                     'Content-Type': 'multipart/form-data'
                 }
             });
+            setCreatedReport(res.data?.data?.report || null);
             setStep(3);
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to submit report');
@@ -408,9 +410,41 @@ const ReportItem = ({ defaultType = 'lost' }) => {
                                     </div>
                                 </motion.div>
                                 <h2 className="text-3xl font-extrabold text-primary-900 dark:text-white mb-3 tracking-tight">Report Logged Successfully</h2>
-                                <p className="text-lg text-slate-600 dark:text-stone-400 mb-10 max-w-md font-medium">
+                                <p className="text-lg text-slate-600 dark:text-stone-400 mb-6 max-w-md font-medium">
                                     The Campus Search AI engine is now mapping semantics and tracking your report globally. View live AI matches on your dashboard.
                                 </p>
+                                {reportType === 'found' && createdReport && (
+                                    <div className="w-full max-w-md mb-8 p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-left space-y-3">
+                                        <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#064E3B] dark:text-emerald-400">
+                                            Lost &amp; Found Room Check-In ID
+                                        </p>
+                                        <div className="flex items-center justify-between gap-2 bg-white dark:bg-stone-900 px-3.5 py-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-800">
+                                            <span className="font-mono font-extrabold text-lg text-[#064E3B] dark:text-emerald-300 tracking-wider">
+                                                {createdReport.foundCode || `FND-${String(createdReport._id).slice(-6).toUpperCase()}`}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const idToCopy = createdReport.foundCode || createdReport._id;
+                                                    navigator.clipboard?.writeText(idToCopy);
+                                                    toast.success('Found Item ID copied');
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#064E3B] text-white text-xs font-bold cursor-pointer"
+                                            >
+                                                <Copy className="w-3.5 h-3.5" /> Copy
+                                            </button>
+                                        </div>
+                                        <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+                                            Enter this ID on the Lost &amp; Found Room kiosk computer to print your QR tag and get an open locker shelf (1–100).
+                                        </p>
+                                        <Link
+                                            to="/kiosk"
+                                            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#064E3B] dark:text-emerald-400 hover:underline"
+                                        >
+                                            <QrCode className="w-3.5 h-3.5" /> Open Print QR Kiosk
+                                        </Link>
+                                    </div>
+                                )}
                                 <button
                                     onClick={() => navigate('/dashboard')}
                                     className="premium-button px-8 py-3.5 outline-none focus-visible:ring-4 focus-visible:ring-primary-100"

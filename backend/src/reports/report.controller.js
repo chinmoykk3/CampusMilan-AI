@@ -4,6 +4,8 @@ const {
     getReportById,
     updateReport,
     deleteReport,
+    getKioskFoundReport,
+    assignKioskLocker,
 } = require("./report.service");
 
 const {
@@ -241,10 +243,40 @@ const remove = async (
     }
 };
 
+const kioskLookup = async (req, res, next) => {
+    try {
+        const result = await getKioskFoundReport(req.params.code);
+        res.status(200).json({
+            success: true,
+            data: result,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const kioskAssignLocker = async (req, res, next) => {
+    try {
+        const result = await assignKioskLocker(
+            req.params.code,
+            req.body?.lockerNumber
+        );
+        res.status(200).json({
+            success: true,
+            message: `Assigned to Shelf / Locker #${result.report.lockerNumber}.`,
+            data: result,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     create,
     getReports,
     getReport,
     update,
     remove,
+    kioskLookup,
+    kioskAssignLocker,
 };

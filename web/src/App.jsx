@@ -21,6 +21,7 @@ import AdminLocations from './pages/AdminLocations';
 import AdminAuditLogs from './pages/AdminAuditLogs';
 import AdminNotifications from './pages/AdminNotifications';
 import AdminSettings from './pages/AdminSettings';
+import KioskPrint from './pages/KioskPrint';
 import { ProtectedRoute, AdminRoute } from './components/layout/ProtectedRoutes';
 import UserLayout from './components/layout/UserLayout';
 import AdminLayout from './components/layout/AdminLayout';
@@ -67,6 +68,9 @@ function App() {
       <div className="min-h-screen bg-stone-50/30 dark:bg-stone-950 text-slate-900 dark:text-stone-100 transition-colors duration-200 font-sans">
         <BrowserRouter>
           <Routes>
+            {/* Pre-loaded Lost & Found Room Kiosk Route */}
+            <Route path="/kiosk" element={<KioskPrint />} />
+
             {/* Default App Layout wrapping Navbar */}
             <Route element={<UserLayout />}>
               <Route path="/" element={<Home />} />

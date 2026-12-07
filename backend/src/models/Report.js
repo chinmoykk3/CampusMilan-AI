@@ -127,6 +127,28 @@ const reportSchema = new mongoose.Schema(
             default: null,
             index: true,
         },
+
+        foundCode: {
+            type: String,
+            uppercase: true,
+            trim: true,
+            default: null,
+            index: true,
+            sparse: true,
+        },
+
+        lockerNumber: {
+            type: Number,
+            min: 1,
+            max: 100,
+            default: null,
+            index: true,
+        },
+
+        lockerAssignedAt: {
+            type: Date,
+            default: null,
+        },
     },
     {
         timestamps: true,

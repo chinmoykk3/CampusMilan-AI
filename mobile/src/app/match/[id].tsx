@@ -276,11 +276,25 @@ export default function MatchResolutionScreen() {
                         },
                     ]}
                 >
-                    <View style={tw`flex-row items-center mb-2.5`}>
-                        <Ionicons name="checkmark-circle" size={14} color={COLORS.found} />
-                        <Text style={[tw`font-bold uppercase text-[10px] tracking-widest ml-1.5`, { color: COLORS.found }]}>
-                            Found Report
-                        </Text>
+                    <View style={tw`flex-row items-center justify-between mb-2.5`}>
+                        <View style={tw`flex-row items-center`}>
+                            <Ionicons name="checkmark-circle" size={14} color={COLORS.found} />
+                            <Text style={[tw`font-bold uppercase text-[10px] tracking-widest ml-1.5`, { color: COLORS.found }]}>
+                                Found Report
+                            </Text>
+                        </View>
+                        {foundReportId?.lockerNumber && (
+                            <View
+                                style={[
+                                    tw`px-2.5 py-0.5 rounded-full`,
+                                    { backgroundColor: COLORS.foundBg, borderWidth: 1, borderColor: COLORS.foundBorder },
+                                ]}
+                            >
+                                <Text style={[tw`text-[10px] font-extrabold`, { color: COLORS.found }]}>
+                                    Shelf / Locker #{foundReportId.lockerNumber}
+                                </Text>
+                            </View>
+                        )}
                     </View>
                     <View style={tw`flex-row items-start`}>
                         {foundImg && (

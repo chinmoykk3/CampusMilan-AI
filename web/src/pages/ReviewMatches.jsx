@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import api from '../api/axios';
-import { Loader2, Check, X, ShieldAlert, Cpu, RefreshCw, Image as ImageIcon } from 'lucide-react';
+import { Loader2, Check, X, ShieldAlert, Cpu, RefreshCw, Image as ImageIcon, Archive } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const BACKEND = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
@@ -258,9 +258,16 @@ Both parties have been notified via secure email dispatch.
 
                                     {/* Found Record */}
                                     <div className="bg-[#FAF9F6] dark:bg-stone-800/50 p-5 rounded-xl border border-stone-200/80 dark:border-stone-800 flex flex-col gap-3">
-                                        <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest flex items-center gap-2">
-                                            <span className="w-2 h-2 rounded-full bg-emerald-600" /> Found Record
-                                        </span>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest flex items-center gap-2">
+                                                <span className="w-2 h-2 rounded-full bg-emerald-600" /> Found Record
+                                            </span>
+                                            {match.foundReportId?.lockerNumber && (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E6EFEA] dark:bg-emerald-950/60 text-[#064E3B] dark:text-emerald-300 text-[10px] font-extrabold">
+                                                    <Archive className="w-3 h-3" /> Locker #{match.foundReportId.lockerNumber}
+                                                </span>
+                                            )}
+                                        </div>
                                         <div className="flex items-start gap-4">
                                             {foundImage ? (
                                                 <img

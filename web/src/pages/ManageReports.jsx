@@ -1,13 +1,15 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import {
     Loader2, Database, CheckCircle, XCircle,
     Eye, X, MapPin, Calendar, Clock, Tag, User, Image as ImageIcon,
     FileText, AlertCircle, ChevronRight, Search,
-    ChevronDown, ChevronUp, ChevronLeft
+    ChevronDown, ChevronUp, ChevronLeft, Archive, QrCode
 } from 'lucide-react';
 import SmartTagCard from '../components/ui/SmartTagCard';
+import { getFoundCode } from '../utils/smartTag';
 import toast from 'react-hot-toast';
 import {
     createColumnHelper,
@@ -53,7 +55,13 @@ const DetailField = ({ icon: Icon, label, value }) => (
     </div>
 );
 
-const ReportDetailModal = ({ report, onClose, onStatusChange, actionLoading }) => {
+const ReportDetailModal = ({ report, onClose, onStatusChange, onLockerSave, actionLoading }) => {
+    const [lockerInput, setLockerInput] = useState(report?.lockerNumber ? String(report.lockerNumber) : '');
+
+    useEffect(() => {
+        setLockerInput(report?.lockerNumber ? String(report.lockerNumber) : '');
+    }, [report?._id, report?.lockerNumber]);
+
     if (!report) return null;
 
     const backendBase = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
@@ -90,9 +98,21 @@ const ReportDetailModal = ({ report, onClose, onStatusChange, actionLoading }) =
                             <StatusBadge status={report.status} />
                         </div>
                         <h2 className="text-xl font-extrabold text-primary-900 dark:text-white mt-1">{report.itemName}</h2>
-                        <p className="text-xs text-slate-500 dark:text-stone-400 font-medium mt-0.5">
-                            Case ID: <span className="font-mono text-slate-700 dark:text-stone-300">{report._id}</span>
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                            {report.type === 'found' && (
+                                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#064E3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                    {getFoundCode(report)}
+                                </span>
+                            )}
+                            {report.type === 'found' && report.lockerNumber && (
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#E6EFEA] dark:bg-emerald-950/60 text-[#064E3B] dark:text-emerald-300 inline-flex items-center gap-1">
+                                    <Archive className="w-3 h-3" /> Locker #{report.lockerNumber}
+                                </span>
+                            )}
+                            <p className="text-xs text-slate-500 dark:text-stone-400 font-medium">
+                                Case ID: <span className="font-mono text-slate-700 dark:text-stone-300">{report._id}</span>
+                            </p>
+                        </div>
                     </div>
                     <button
                         onClick={onClose}
@@ -182,6 +202,47 @@ const ReportDetailModal = ({ report, onClose, onStatusChange, actionLoading }) =
                         )}
                     </div>
 
+                    {/* Locker Shelf Assignment (Found items only) */}
+                    {report.type === 'found' && (
+                        <div className="bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 rounded-xl p-4 space-y-2.5">
+                            <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#064E3B] dark:text-emerald-400 flex items-center gap-1.5">
+                                <Archive className="w-3.5 h-3.5" /> Lost &amp; Found Room Locker (1–100)
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={100}
+                                    value={lockerInput}
+                                    onChange={(e) => setLockerInput(e.target.value)}
+                                    placeholder="Shelf # (1-100)"
+                                    className="w-32 px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-bold text-slate-900 dark:text-white"
+                                />
+                                <button
+                                    type="button"
+                                    disabled={actionLoading === report._id}
+                                    onClick={() => onLockerSave(report._id, lockerInput === '' ? null : Number(lockerInput))}
+                                    className="px-3 py-2 rounded-lg bg-[#064E3B] hover:bg-[#053e2f] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                                >
+                                    Save Shelf
+                                </button>
+                                {report.lockerNumber && (
+                                    <button
+                                        type="button"
+                                        disabled={actionLoading === report._id}
+                                        onClick={() => {
+                                            setLockerInput('');
+                                            onLockerSave(report._id, null);
+                                        }}
+                                        className="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-xs font-bold text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+                                    >
+                                        Clear
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {/* PHYSICAL SMART TAG FOR ADMINS (Found items only) */}
                     <SmartTagCard
                         report={report}
@@ -268,8 +329,31 @@ const ManageReports = () => {
         }
     };
 
+    const updateLocker = async (id, lockerNumber) => {
+        setActionLoading(id);
+        try {
+            const res = await api.patch(`/reports/${id}`, { lockerNumber });
+            const updated = res.data?.data?.report;
+            setReports(prev => prev.map(r => r._id === id ? (updated || { ...r, lockerNumber }) : r));
+            if (selectedReport?._id === id) setSelectedReport(updated || { ...selectedReport, lockerNumber });
+            toast.success(lockerNumber ? `Saved to Locker #${lockerNumber}` : 'Locker shelf cleared');
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to update locker shelf');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
     const filtered = useMemo(() => reports.filter(r => {
-        if (search && !r.itemName.toLowerCase().includes(search.toLowerCase()) && !(r.userId?.name || '').toLowerCase().includes(search.toLowerCase())) return false;
+        if (search) {
+            const q = search.toLowerCase();
+            const matchesText =
+                r.itemName.toLowerCase().includes(q) ||
+                (r.userId?.name || '').toLowerCase().includes(q) ||
+                getFoundCode(r).toLowerCase().includes(q) ||
+                (r.lockerNumber && String(r.lockerNumber) === q.replace('#', ''));
+            if (!matchesText) return false;
+        }
         if (filterType && r.type !== filterType) return false;
         if (filterStatus && r.status !== filterStatus) return false;
         return true;
@@ -290,7 +374,11 @@ const ManageReports = () => {
                                 </span>
                             )}
                         </p>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-primary-600 mt-0.5">{report.categoryId?.name}</p>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-primary-600 mt-0.5">
+                            {report.categoryId?.name}
+                            {report.type === 'found' ? ` · ${getFoundCode(report)}` : ''}
+                            {report.type === 'found' && report.lockerNumber ? ` · Locker #${report.lockerNumber}` : ''}
+                        </p>
                     </button>
                 );
             }
@@ -400,9 +488,18 @@ const ManageReports = () => {
                             <p className="text-stone-600 dark:text-stone-400 font-medium mt-1">Control active platform property tracking cases.</p>
                         </div>
                     </div>
-                    <div className="md:ml-auto md:text-right hidden sm:block">
-                        <p className="text-2xl font-extrabold text-primary-900 dark:text-stone-100">{reports.length}</p>
-                        <p className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-widest">Total Cases</p>
+                    <div className="md:ml-auto flex items-center gap-4">
+                        <Link
+                            to="/kiosk"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#064E3B] hover:bg-[#053e2f] text-white text-xs font-bold transition-colors"
+                        >
+                            <QrCode className="w-4 h-4" />
+                            Open Room Kiosk
+                        </Link>
+                        <div className="md:text-right hidden sm:block">
+                            <p className="text-2xl font-extrabold text-primary-900 dark:text-stone-100">{reports.length}</p>
+                            <p className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-widest">Total Cases</p>
+                        </div>
                     </div>
                 </motion.div>
 
@@ -523,6 +620,7 @@ const ManageReports = () => {
                         report={selectedReport}
                         onClose={() => setSelectedReport(null)}
                         onStatusChange={updateStatus}
+                        onLockerSave={updateLocker}
                         actionLoading={actionLoading}
                     />
                 )}

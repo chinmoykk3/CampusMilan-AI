@@ -4,9 +4,10 @@ import { motion } from 'framer-motion';
 import api from '../api/axios';
 import {
     Loader2, ArrowLeft, MapPin, Tag, Calendar, Clock,
-    FileText, AlertCircle, Image as ImageIcon, Search, ShieldCheck
+    FileText, AlertCircle, Image as ImageIcon, Search, ShieldCheck, Archive
 } from 'lucide-react';
 import SmartTagCard from '../components/ui/SmartTagCard';
+import { getFoundCode } from '../utils/smartTag';
 
 const BACKEND = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
 
@@ -87,7 +88,19 @@ const ReportDetail = () => {
                             </span>
                         </div>
                         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">{report.itemName}</h1>
-                        <p className="text-xs text-slate-500 dark:text-stone-400 font-mono mt-1">Case ID: {report._id}</p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                            {!isLost && (
+                                <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded bg-white dark:bg-stone-800 border border-emerald-200 dark:border-emerald-800 text-[#064E3B] dark:text-emerald-300">
+                                    Found ID: {getFoundCode(report)}
+                                </span>
+                            )}
+                            {!isLost && report.lockerNumber && (
+                                <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-[#E6EFEA] dark:bg-emerald-950/60 text-[#064E3B] dark:text-emerald-300 border border-emerald-900/15 dark:border-emerald-800 inline-flex items-center gap-1">
+                                    <Archive className="w-3.5 h-3.5" /> Shelf / Locker #{report.lockerNumber}
+                                </span>
+                            )}
+                            <p className="text-xs text-slate-500 dark:text-stone-400 font-mono">Case ID: {report._id}</p>
+                        </div>
                     </div>
 
                     <div className="p-6 sm:p-8 space-y-6">

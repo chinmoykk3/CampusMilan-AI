@@ -6,6 +6,8 @@ const {
     getReport,
     update,
     remove,
+    kioskLookup,
+    kioskAssignLocker,
 } = require("./report.controller");
 
 const authenticate = require("../middleware/authenticate");
@@ -18,7 +20,7 @@ const Report = require("../models/Report"); // Required for manual mongoose quer
 router.get("/public", async (req, res, next) => {
     try {
         const publicReports = await Report.find({ status: "active" })
-            .select("type itemName description identifyingCharacteristics date time images createdAt")
+            .select("type itemName description identifyingCharacteristics date time images createdAt foundCode lockerNumber")
             .populate("categoryId", "name icon")
             .populate("locationId", "name building area")
             .sort({ createdAt: -1 })
@@ -27,6 +29,10 @@ router.get("/public", async (req, res, next) => {
         res.status(200).json({ success: true, data: publicReports });
     } catch (error) { next(error); }
 });
+
+// Lost & Found Room Kiosk endpoints (strictly non-PII active found-item lookup & shelf assignment)
+router.get("/kiosk/:code", kioskLookup);
+router.post("/kiosk/:code/assign-locker", kioskAssignLocker);
 
 router.use(authenticate);
 

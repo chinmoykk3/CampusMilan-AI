@@ -128,11 +128,17 @@ export default function NewReportScreen() {
                 formData.append('image', { uri: imageUri, name: filename, type: mime } as any);
             }
 
-            await api.post('/reports', formData);
+            const res = await api.post('/reports', formData);
+            const created = res.data?.data?.report;
+            const foundCode =
+                created?.foundCode ||
+                (created?._id ? `FND-${String(created._id).slice(-6).toUpperCase()}` : null);
 
             Alert.alert(
                 'Report Submitted',
-                'Your report is live and our AI image & text engine is scanning for matches.',
+                isFound && foundCode
+                    ? `Found Item ID: ${foundCode}\n\nEnter this ID on the Lost & Found Room computer to print your QR tag and place the item in an open locker (1–100).`
+                    : 'Your report is live and our AI image & text engine is scanning for matches.',
                 [{ text: 'OK', onPress: handleBack }]
             );
         } catch (err: any) {

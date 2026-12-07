@@ -568,7 +568,7 @@ const generateMatches = async (
         if (status === "potential") {
             try {
                 const lostRep = await Report.findById(candidate.lostReportId).populate("userId", "email").lean();
-                const foundRep = await Report.findById(candidate.foundReportId).select("itemName").lean();
+                const foundRep = await Report.findById(candidate.foundReportId).select("itemName lockerNumber foundCode").lean();
 
                 if (lostRep && lostRep.userId) {
                     const existingNotif = await Notification.findOne({
@@ -578,11 +578,12 @@ const generateMatches = async (
 
                     if (!existingNotif) {
                         const pct = Math.round(candidate.scores.overall * 100);
+                        const lockerNote = foundRep?.lockerNumber ? ` • Shelf / Locker #${foundRep.lockerNumber}` : "";
                         await Notification.create({
                             userId: lostRep.userId._id,
                             type: "potential_match",
                             title: "AI Match Found!",
-                            message: `We found a ${pct}% match for your lost "${lostRep.itemName}"${foundRep ? ` (${foundRep.itemName})` : ""}.`,
+                            message: `We found a ${pct}% match for your lost "${lostRep.itemName}"${foundRep ? ` (${foundRep.itemName})` : ""}${lockerNote}.`,
                             relatedReportId: candidate.lostReportId,
                             relatedMatchId: match._id,
                         });
@@ -603,7 +604,16 @@ const generateMatches = async (
 
                     if (lostRep.userId.email && foundRep) {
                         const { sendAIMatchAlertEmail } = require("../utils/mailer");
-                        sendAIMatchAlertEmail(lostRep.userId.email, lostRep.itemName, foundRep.itemName, candidate.scores.overall);
+                        sendAIMatchAlertEmail(
+                            lostRep.userId.email,
+                            lostRep.itemName,
+                            foundRep.itemName,
+                            candidate.scores.overall,
+                            {
+                                lockerNumber: foundRep.lockerNumber || null,
+                                foundCode: foundRep.foundCode || `FND-${foundRep._id.toString().slice(-6).toUpperCase()}`,
+                            }
+                        );
                     }
                 }
             } catch (err) {

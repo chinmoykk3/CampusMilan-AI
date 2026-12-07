@@ -105,6 +105,12 @@ const reviewMatch = async (req, res, next) => {
             const foundData = {
                 itemName: match.foundReportId?.itemName,
                 email: match.foundReportId?.userId?.email,
+                lockerNumber: match.foundReportId?.lockerNumber || null,
+                foundCode:
+                    match.foundReportId?.foundCode ||
+                    (match.foundReportId?._id
+                        ? `FND-${match.foundReportId._id.toString().slice(-6).toUpperCase()}`
+                        : null),
             };
 
             if (lostData.email && foundData.email) {
