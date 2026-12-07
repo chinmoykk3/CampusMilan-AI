@@ -333,14 +333,24 @@ const calculateMatch = async (
 
     /*
      * Image score calculation via CLIP AI service.
+     * Compare uploaded image pairs and keep the strongest visual match.
      */
+    const lostImages = Array.isArray(lostReport.images) ? lostReport.images.slice(0, 3) : [];
+    const foundImages = Array.isArray(foundReport.images) ? foundReport.images.slice(0, 3) : [];
+    const hasBothImages = lostImages.length > 0 && foundImages.length > 0;
+
     let imageScore = 0;
-    if (lostReport.images?.length > 0 && foundReport.images?.length > 0) {
-        imageScore = await imageSimilarityAsync(lostReport.images[0].url, foundReport.images[0].url);
+    if (hasBothImages) {
+        const pairScores = await Promise.all(
+            lostImages.flatMap((lostImg) =>
+                foundImages.map((foundImg) => imageSimilarityAsync(lostImg.url, foundImg.url))
+            )
+        );
+        imageScore = Math.max(0, ...pairScores);
     }
 
     let overall = 0;
-    if (lostReport.images?.length > 0 && foundReport.images?.length > 0) {
+    if (hasBothImages) {
         overall =
             textScore * 0.30 +
             imageScore * 0.35 +
@@ -409,7 +419,9 @@ const calculateMatch = async (
                 textScore.toFixed(4)
             ),
 
-            image: imageScore,
+            image: Number(
+                imageScore.toFixed(4)
+            ),
 
             category: Number(
                 categoryScore.toFixed(4)
@@ -660,6 +672,30 @@ const generateMatchesForNewReport = async (
 
     return [];
 };
+/**
+ * Re-run multimodal (text + CLIP image + spatial + temporal) matching
+ * across all active lost reports.
+ */
+const rescanAllActiveReports = async () => {
+    const activeLostReports = await Report.find({
+        type: "lost",
+        status: "active",
+    })
+        .select("_id")
+        .lean();
+
+    let totalProcessed = 0;
+    for (const lostReport of activeLostReports) {
+        const matches = await generateMatches(lostReport._id);
+        totalProcessed += matches.length;
+    }
+
+    return {
+        scannedLostReports: activeLostReports.length,
+        matchesUpdated: totalProcessed,
+    };
+};
+
 module.exports = {
     textSimilarityAsync,
     characteristicsSimilarity,
@@ -668,4 +704,5 @@ module.exports = {
     findMatchesForLostReport,
     generateMatches,
     generateMatchesForNewReport,
+    rescanAllActiveReports,
 };

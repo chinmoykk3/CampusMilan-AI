@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const {
     generateMatches,
+    rescanAllActiveReports,
 } = require("./matching.service");
 const Match = require("../models/Match");
 const Report = require("../models/Report");
@@ -117,8 +118,22 @@ const reviewMatch = async (req, res, next) => {
     }
 };
 
+const rescan = async (req, res, next) => {
+    try {
+        const summary = await rescanAllActiveReports();
+        res.status(200).json({
+            success: true,
+            message: "Multimodal image & semantic matching completed.",
+            data: summary,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     generate,
+    rescan,
     getUserMatches,
     getAllMatches,
     reviewMatch,

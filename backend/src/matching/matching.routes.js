@@ -2,6 +2,7 @@ const express = require("express");
 
 const {
     generate,
+    rescan,
     getUserMatches,
     getAllMatches,
     reviewMatch,
@@ -17,6 +18,13 @@ router.post(
     authenticate,
     authorize("admin"),
     generate
+);
+
+router.post(
+    "/rescan",
+    authenticate,
+    authorize("admin"),
+    rescan
 );
 
 router.get(

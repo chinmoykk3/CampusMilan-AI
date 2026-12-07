@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
-import { Loader2, Mail, CheckCircle, XCircle, Sparkles, AlignLeft, ShieldCheck, Search } from 'lucide-react';
+import { Loader2, Mail, CheckCircle, XCircle, Sparkles, AlignLeft, ShieldCheck, Search, Image as ImageIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+const BACKEND = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+
+const resolveImageUrl = (url) => {
+    if (!url) return null;
+    return url.startsWith('http') ? url : `${BACKEND}${url}`;
+};
 
 const Matches = () => {
     const [matches, setMatches] = useState([]);
@@ -110,8 +117,19 @@ const Matches = () => {
                                                     <Search className="w-4 h-4" />
                                                     <span className="text-xs font-bold uppercase tracking-widest">Lost Report Context</span>
                                                 </div>
-                                                <p className="text-lg font-extrabold text-primary-900 dark:text-white mb-2 line-clamp-1">{match.lostReportId?.itemName || 'Unknown Item'}</p>
-                                                <p className="text-sm text-slate-600 dark:text-stone-300 leading-relaxed min-h-[40px] line-clamp-2">{match.lostReportId?.description}</p>
+                                                <div className="flex items-start gap-4">
+                                                    {resolveImageUrl(match.lostReportId?.images?.[0]?.url) && (
+                                                        <img
+                                                            src={resolveImageUrl(match.lostReportId.images[0].url)}
+                                                            alt={match.lostReportId?.itemName || 'Lost item'}
+                                                            className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-stone-700 shrink-0"
+                                                        />
+                                                    )}
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-lg font-extrabold text-primary-900 dark:text-white mb-2 line-clamp-1">{match.lostReportId?.itemName || 'Unknown Item'}</p>
+                                                        <p className="text-sm text-slate-600 dark:text-stone-300 leading-relaxed min-h-[40px] line-clamp-2">{match.lostReportId?.description}</p>
+                                                    </div>
+                                                </div>
                                                 {match.status === 'confirmed' && (
                                                     <div className="flex items-center gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-300 font-semibold text-sm">
                                                         <Mail className="w-4 h-4 text-primary-500" /> {match.lostReportId?.userId?.email || 'N/A'}
@@ -126,8 +144,19 @@ const Matches = () => {
                                                     <ShieldCheck className="w-4 h-4" />
                                                     <span className="text-xs font-bold uppercase tracking-widest">Found Report Context</span>
                                                 </div>
-                                                <p className="text-lg font-extrabold text-primary-900 dark:text-white mb-2 line-clamp-1">{match.foundReportId?.itemName || 'Unknown Item'}</p>
-                                                <p className="text-sm text-slate-600 dark:text-stone-300 leading-relaxed min-h-[40px] line-clamp-2">{match.foundReportId?.description}</p>
+                                                <div className="flex items-start gap-4">
+                                                    {resolveImageUrl(match.foundReportId?.images?.[0]?.url) && (
+                                                        <img
+                                                            src={resolveImageUrl(match.foundReportId.images[0].url)}
+                                                            alt={match.foundReportId?.itemName || 'Found item'}
+                                                            className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-stone-700 shrink-0"
+                                                        />
+                                                    )}
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-lg font-extrabold text-primary-900 dark:text-white mb-2 line-clamp-1">{match.foundReportId?.itemName || 'Unknown Item'}</p>
+                                                        <p className="text-sm text-slate-600 dark:text-stone-300 leading-relaxed min-h-[40px] line-clamp-2">{match.foundReportId?.description}</p>
+                                                    </div>
+                                                </div>
                                                 {match.status === 'confirmed' && (
                                                     <div className="flex items-center gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-300 font-semibold text-sm">
                                                         <Mail className="w-4 h-4 text-primary-500" /> {match.foundReportId?.userId?.email || 'N/A'}
@@ -141,6 +170,12 @@ const Matches = () => {
                                                 <AlignLeft className="w-4 h-4" /> AI Similarity Metrics
                                             </h4>
                                             <div className="flex flex-wrap gap-2">
+                                                {(match.scores?.image > 0) && (
+                                                    <span className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 rounded-lg text-xs font-bold inline-flex items-center gap-1.5">
+                                                        <ImageIcon className="w-3.5 h-3.5" />
+                                                        Visual Image Match: {(match.scores.image * 100).toFixed(0)}%
+                                                    </span>
+                                                )}
                                                 {match.reasons?.map((reason, i) => (
                                                     <span key={i} className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/40 text-primary-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/40 rounded-lg text-xs font-semibold">
                                                         {reason}
