@@ -1,33 +1,34 @@
 /**
  * Shared Campus Search AI mobile design tokens.
- * Mirrors the web & admin Warm Alabaster + Forest Emerald system.
+ * Clean cool-gray canvas + crisp white grouped cards + royal cobalt blue primary.
  */
 export const COLORS = {
-    bg: '#FAF9F6',
+    bg: '#F6F7FB',
     surface: '#FFFFFF',
-    surfaceMuted: '#F5F4F0',
-    border: '#E7E5E4',
-    borderStrong: '#D6D3D1',
+    surfaceMuted: '#F1F5F9',
+    border: '#E2E8F0',
+    borderStrong: '#CBD5E1',
 
-    primary: '#064E3B',
-    primaryHover: '#053E2F',
-    primarySoft: '#E6EFEA',
-    primaryMuted: '#E3EDE8',
-    primaryText: '#064E3B',
+    primary: '#1D4ED8',
+    primaryHover: '#1E40AF',
+    primarySoft: '#EEF2FF',
+    primaryMuted: '#DBEAFE',
+    primaryText: '#1D4ED8',
 
+    ink: '#0F172A',
     text: '#0F172A',
     textSecondary: '#475569',
-    textMuted: '#78716C',
+    textMuted: '#64748B',
 
-    lost: '#B45309',
-    lostBg: '#FEF3C7',
-    lostBorder: '#FDE68A',
+    lost: '#E11D48',
+    lostBg: '#FFF1F2',
+    lostBorder: '#FECDD3',
 
-    found: '#15803D',
-    foundBg: '#DCFCE7',
-    foundBorder: '#BBF7D0',
+    found: '#059669',
+    foundBg: '#ECFDF5',
+    foundBorder: '#A7F3D0',
 
     danger: '#DC2626',
-    dangerBg: '#FEE2E2',
+    dangerBg: '#FEF2F2',
     dangerBorder: '#FECACA',
 } as const;

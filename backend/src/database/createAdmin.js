@@ -69,6 +69,7 @@ const createAdmin = async () => {
             passwordHash,
             role: "admin",
             isActive: true,
+            isVerified: true,
         });
 
         console.log(

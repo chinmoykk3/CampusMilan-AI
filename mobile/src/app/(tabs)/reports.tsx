@@ -124,6 +124,7 @@ export default function ReportsScreen() {
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
                 }
             >
+                <View style={tw`w-full max-w-[540px] self-center`}>
                 {loading ? (
                     <ActivityIndicator size="large" color={COLORS.primary} style={tw`mt-8`} />
                 ) : tab === 'reports' ? (
@@ -351,6 +352,7 @@ export default function ReportsScreen() {
                         );
                     })
                 )}
+                </View>
             </ScrollView>
         </SafeAreaView>
     );

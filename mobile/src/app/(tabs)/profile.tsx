@@ -42,6 +42,7 @@ export default function ProfileScreen() {
             </View>
 
             <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 36 }}>
+                <View style={tw`w-full max-w-[540px] self-center`}>
                 {/* Campus Member Pass */}
                 <View style={[tw`rounded-3xl p-6 mb-6`, { backgroundColor: COLORS.primary }]}>
                     <View style={tw`flex-row justify-between items-start mb-9`}>
@@ -183,6 +184,7 @@ export default function ProfileScreen() {
                         <Text style={[tw`font-bold text-base`, { color: COLORS.danger }]}>Log Out</Text>
                     </View>
                 </TouchableOpacity>
+                </View>
             </ScrollView>
         </SafeAreaView>
     );

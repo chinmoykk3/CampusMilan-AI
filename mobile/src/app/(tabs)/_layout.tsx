@@ -1,25 +1,67 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform } from 'react-native';
+import { Platform, View, Text } from 'react-native';
 import { COLORS } from '../../theme/tokens';
+
+function TabItemIcon({
+    focused,
+    activeName,
+    inactiveName,
+    label,
+    color,
+}: {
+    focused: boolean;
+    activeName: keyof typeof Ionicons.glyphMap;
+    inactiveName: keyof typeof Ionicons.glyphMap;
+    label: string;
+    color: string;
+}) {
+    return (
+        <View
+            style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 18,
+                paddingVertical: 6,
+                borderRadius: 14,
+                backgroundColor: focused ? COLORS.primarySoft : 'transparent',
+                minWidth: 88,
+            }}
+        >
+            <Ionicons
+                name={focused ? activeName : inactiveName}
+                size={20}
+                color={color}
+            />
+            <Text
+                style={{
+                    fontSize: 11,
+                    fontWeight: focused ? '700' : '600',
+                    color,
+                    marginTop: 2,
+                }}
+                numberOfLines={1}
+            >
+                {label}
+            </Text>
+        </View>
+    );
+}
 
 export default function TabLayout() {
     return (
         <Tabs
             screenOptions={{
                 headerShown: false,
+                tabBarShowLabel: false,
                 tabBarStyle: {
                     backgroundColor: COLORS.surface,
                     borderTopWidth: 1,
                     borderTopColor: COLORS.border,
                     elevation: 0,
                     height: Platform.OS === 'ios' ? 84 : 68,
-                    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+                    paddingBottom: Platform.OS === 'ios' ? 20 : 8,
                     paddingTop: 8,
-                },
-                tabBarLabelStyle: {
-                    fontSize: 11,
-                    fontWeight: '700',
                 },
                 tabBarActiveTintColor: COLORS.primary,
                 tabBarInactiveTintColor: COLORS.textMuted,
@@ -29,11 +71,13 @@ export default function TabLayout() {
                 name="index"
                 options={{
                     title: 'Home',
-                    tabBarIcon: ({ color, size, focused }) => (
-                        <Ionicons
-                            name={focused ? 'home' : 'home-outline'}
-                            size={size}
-                            color={typeof color === 'string' ? color : undefined}
+                    tabBarIcon: ({ color, focused }) => (
+                        <TabItemIcon
+                            focused={focused}
+                            activeName="home"
+                            inactiveName="home-outline"
+                            label="Home"
+                            color={typeof color === 'string' ? color : COLORS.textMuted}
                         />
                     ),
                 }}
@@ -42,11 +86,13 @@ export default function TabLayout() {
                 name="reports"
                 options={{
                     title: 'Reports & AI',
-                    tabBarIcon: ({ color, size, focused }) => (
-                        <Ionicons
-                            name={focused ? 'sparkles' : 'sparkles-outline'}
-                            size={size}
-                            color={typeof color === 'string' ? color : undefined}
+                    tabBarIcon: ({ color, focused }) => (
+                        <TabItemIcon
+                            focused={focused}
+                            activeName="sparkles"
+                            inactiveName="sparkles-outline"
+                            label="Reports & AI"
+                            color={typeof color === 'string' ? color : COLORS.textMuted}
                         />
                     ),
                 }}
@@ -55,11 +101,13 @@ export default function TabLayout() {
                 name="profile"
                 options={{
                     title: 'Profile',
-                    tabBarIcon: ({ color, size, focused }) => (
-                        <Ionicons
-                            name={focused ? 'person' : 'person-outline'}
-                            size={size}
-                            color={typeof color === 'string' ? color : undefined}
+                    tabBarIcon: ({ color, focused }) => (
+                        <TabItemIcon
+                            focused={focused}
+                            activeName="person"
+                            inactiveName="person-outline"
+                            label="Profile"
+                            color={typeof color === 'string' ? color : COLORS.textMuted}
                         />
                     ),
                 }}

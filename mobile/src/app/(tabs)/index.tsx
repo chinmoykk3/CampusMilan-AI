@@ -22,6 +22,7 @@ export default function DashboardScreen() {
     const router = useRouter();
     const [refreshing, setRefreshing] = useState(false);
     const [feed, setFeed] = useState<any[]>([]);
+    const [matchedReportIds, setMatchedReportIds] = useState<Record<string, string>>({});
     const [unreadCount, setUnreadCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
@@ -29,10 +30,12 @@ export default function DashboardScreen() {
 
     const fetchFeed = async () => {
         try {
-            const [feedRes, notifRes] = await Promise.allSettled([
+            const [feedRes, notifRes, matchRes] = await Promise.allSettled([
                 api.get('/reports/public'),
                 api.get('/notifications'),
+                api.get('/matching'),
             ]);
+
             if (feedRes.status === 'fulfilled') {
                 setFeed(
                     feedRes.value.data.data?.reports ||
@@ -41,6 +44,18 @@ export default function DashboardScreen() {
             }
             if (notifRes.status === 'fulfilled') {
                 setUnreadCount(notifRes.value.data.data?.unreadCount || 0);
+            }
+            if (matchRes.status === 'fulfilled') {
+                const matches =
+                    matchRes.value.data.data?.matches ||
+                    (Array.isArray(matchRes.value.data.data) ? matchRes.value.data.data : []);
+                const map: Record<string, string> = {};
+                for (const m of matches) {
+                    const label = m.status === 'confirmed' ? 'AI match ready' : 'Potential match';
+                    if (m.lostReportId?._id) map[m.lostReportId._id] = label;
+                    if (m.foundReportId?._id) map[m.foundReportId._id] = label;
+                }
+                setMatchedReportIds(map);
             }
         } catch (error) {
             console.warn('Failed to fetch feed', error);
@@ -64,17 +79,34 @@ export default function DashboardScreen() {
         return feed.filter((item) => {
             if (typeFilter !== 'all' && item.type !== typeFilter) return false;
             if (!q) return true;
-            const hay = `${item.itemName || ''} ${item.description || ''} ${item.locationId?.name || ''}`.toLowerCase();
+            const hay = `${item.itemName || ''} ${item.description || ''} ${item.locationId?.name || ''} ${item.categoryId?.name || ''}`.toLowerCase();
             return hay.includes(q);
         });
     }, [feed, searchQuery, typeFilter]);
 
+    const groupedLocations = useMemo(() => {
+        const groups = new Map<string, any[]>();
+        for (const item of filteredFeed) {
+            const locName = item.locationId?.name || 'Campus';
+            const existing = groups.get(locName);
+            if (existing) {
+                existing.push(item);
+            } else {
+                groups.set(locName, [item]);
+            }
+        }
+        return Array.from(groups.entries()).map(([locationName, items]) => ({
+            locationName,
+            items,
+        }));
+    }, [filteredFeed]);
+
     return (
         <SafeAreaView edges={['top']} style={[tw`flex-1`, { backgroundColor: COLORS.bg }]}>
-            {/* Top App Header */}
+            {/* Minimal Top App Bar */}
             <View
                 style={[
-                    tw`flex-row items-center justify-between px-5 py-3.5`,
+                    tw`flex-row items-center justify-between px-4 py-3`,
                     {
                         backgroundColor: COLORS.surface,
                         borderBottomWidth: 1,
@@ -85,156 +117,103 @@ export default function DashboardScreen() {
                 <View style={tw`flex-row items-center`}>
                     <View
                         style={[
-                            tw`w-9 h-9 rounded-xl items-center justify-center mr-3`,
+                            tw`w-8 h-8 rounded-full items-center justify-center mr-2.5`,
                             { backgroundColor: COLORS.primary },
                         ]}
                     >
-                        <Ionicons name="compass" size={20} color="#FFFFFF" />
+                        <Ionicons name="compass" size={18} color="#FFFFFF" />
                     </View>
-                    <View>
-                        <Text style={[tw`text-base font-extrabold tracking-tight`, { color: COLORS.text }]}>
-                            Campus Search AI
-                        </Text>
-                        <Text style={[tw`text-[11px] font-semibold`, { color: COLORS.textMuted }]}>
-                            Live Campus Wall
-                        </Text>
-                    </View>
+                    <Text style={[tw`text-[17px] font-bold tracking-tight`, { color: COLORS.text }]}>
+                        Campus Search AI
+                    </Text>
                 </View>
 
-                <View style={tw`flex-row items-center gap-2.5`}>
+                <View style={tw`flex-row items-center gap-2`}>
+                    <View
+                        style={[
+                            tw`px-2.5 py-1 rounded-lg`,
+                            { backgroundColor: COLORS.primarySoft },
+                        ]}
+                    >
+                        <Text style={[tw`text-[11px] font-extrabold tracking-wide`, { color: COLORS.primary }]}>
+                            AI ON
+                        </Text>
+                    </View>
+
                     <TouchableOpacity
                         onPress={() => router.push('/notifications' as any)}
                         style={[
-                            tw`w-9 h-9 rounded-xl items-center justify-center relative`,
+                            tw`w-9 h-9 rounded-full items-center justify-center relative`,
                             {
-                                backgroundColor: COLORS.surfaceMuted,
+                                backgroundColor: COLORS.surface,
                                 borderWidth: 1,
                                 borderColor: COLORS.border,
                             },
                         ]}
                     >
-                        <Ionicons name="notifications-outline" size={18} color={COLORS.text} />
+                        <Ionicons name="notifications-outline" size={18} color={COLORS.textSecondary} />
                         {unreadCount > 0 && (
                             <View
                                 style={[
-                                    tw`absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full items-center justify-center`,
+                                    tw`absolute top-1.5 right-1.5 w-2 h-2 rounded-full`,
                                     { backgroundColor: COLORS.danger },
                                 ]}
-                            >
-                                <Text style={tw`text-white text-[10px] font-bold`}>
-                                    {unreadCount > 9 ? '9+' : unreadCount}
-                                </Text>
-                            </View>
+                            />
                         )}
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[
-                            tw`w-9 h-9 rounded-xl items-center justify-center`,
-                            {
-                                backgroundColor: COLORS.primarySoft,
-                                borderWidth: 1,
-                                borderColor: COLORS.primaryMuted,
-                            },
-                        ]}
-                        onPress={() => router.push('/(tabs)/profile' as any)}
-                    >
-                        <Text style={[tw`font-extrabold text-sm`, { color: COLORS.primary }]}>
-                            {user?.name ? user.name[0].toUpperCase() : 'U'}
-                        </Text>
                     </TouchableOpacity>
                 </View>
             </View>
 
             <ScrollView
-                contentContainerStyle={{ padding: 18, paddingBottom: 32 }}
+                contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 32 }}
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
                 }
             >
-                {/* Welcome & Pulse Card */}
-                <View
-                    style={[
-                        tw`mb-4 p-5 rounded-2xl`,
-                        {
-                            backgroundColor: COLORS.surface,
-                            borderWidth: 1,
-                            borderColor: COLORS.border,
-                        },
-                    ]}
-                >
-                    <View style={tw`flex-row items-center justify-between mb-3`}>
-                        <View
+                <View style={tw`w-full max-w-[540px] self-center`}>
+                    {/* Greeting & Live Counts Row */}
+                    <View style={tw`mb-4`}>
+                        <Text
                             style={[
-                                tw`px-2.5 py-1 rounded-full flex-row items-center`,
-                                { backgroundColor: COLORS.primarySoft },
+                                tw`text-[11px] font-extrabold uppercase tracking-widest mb-1`,
+                                { color: COLORS.primary },
                             ]}
                         >
-                            <View style={[tw`w-2 h-2 rounded-full mr-1.5`, { backgroundColor: COLORS.found }]} />
-                            <Text style={[tw`text-[11px] font-bold`, { color: COLORS.primary }]}>
-                                AI Matching Active
-                            </Text>
-                        </View>
-                        <Text style={[tw`text-xs font-semibold`, { color: COLORS.textMuted }]}>
-                            {feed.length} active
+                            Live Campus Wall
                         </Text>
+                        <View style={tw`flex-row items-center justify-between gap-2`}>
+                            <Text style={[tw`text-[26px] font-extrabold tracking-tight`, { color: COLORS.text }]}>
+                                Hi, {user?.name?.split(' ')[0] || 'Student'}
+                            </Text>
+                            <View style={tw`flex-row items-center gap-2`}>
+                                <View
+                                    style={[
+                                        tw`px-2.5 py-1 rounded-full`,
+                                        { backgroundColor: COLORS.lostBg },
+                                    ]}
+                                >
+                                    <Text style={[tw`text-[11px] font-extrabold uppercase`, { color: COLORS.lost }]}>
+                                        {lostCount} Lost
+                                    </Text>
+                                </View>
+                                <View
+                                    style={[
+                                        tw`px-2.5 py-1 rounded-full`,
+                                        { backgroundColor: COLORS.foundBg },
+                                    ]}
+                                >
+                                    <Text style={[tw`text-[11px] font-extrabold uppercase`, { color: COLORS.found }]}>
+                                        {foundCount} Found
+                                    </Text>
+                                </View>
+                            </View>
+                        </View>
                     </View>
 
-                    <Text style={[tw`text-2xl font-extrabold tracking-tight mb-1`, { color: COLORS.text }]}>
-                        Hi, {user?.name?.split(' ')[0] || 'Student'}
-                    </Text>
-                    <Text style={[tw`text-xs leading-5 mb-4`, { color: COLORS.textSecondary }]}>
-                        Report lost or found items with a photo—CLIP visual &amp; semantic AI finds matches automatically.
-                    </Text>
-
+                    {/* Compact 3-Action Bar */}
                     <View
                         style={[
-                            tw`flex-row rounded-xl p-3`,
-                            { backgroundColor: COLORS.surfaceMuted, borderWidth: 1, borderColor: COLORS.border },
-                        ]}
-                    >
-                        <View style={tw`flex-1`}>
-                            <Text style={[tw`text-[10px] font-bold uppercase tracking-wider`, { color: COLORS.textMuted }]}>
-                                Lost Reports
-                            </Text>
-                            <Text style={[tw`text-lg font-extrabold mt-0.5`, { color: COLORS.lost }]}>
-                                {lostCount}
-                            </Text>
-                        </View>
-                        <View style={[tw`w-[1px] mx-3`, { backgroundColor: COLORS.border }]} />
-                        <View style={tw`flex-1`}>
-                            <Text style={[tw`text-[10px] font-bold uppercase tracking-wider`, { color: COLORS.textMuted }]}>
-                                Found Reports
-                            </Text>
-                            <Text style={[tw`text-lg font-extrabold mt-0.5`, { color: COLORS.found }]}>
-                                {foundCount}
-                            </Text>
-                        </View>
-                    </View>
-                </View>
-
-                {/* Primary Actions */}
-                <View style={tw`flex-row gap-3 mb-3`}>
-                    <TouchableOpacity
-                        onPress={() => router.push('/new-report?type=found' as any)}
-                        style={[
-                            tw`flex-1 p-4 rounded-2xl flex-row items-center`,
-                            { backgroundColor: COLORS.primary },
-                        ]}
-                    >
-                        <View style={tw`w-9 h-9 rounded-xl bg-white/15 items-center justify-center mr-3`}>
-                            <Ionicons name="add-circle-outline" size={20} color="#FFFFFF" />
-                        </View>
-                        <View style={tw`flex-1`}>
-                            <Text style={tw`text-white font-bold text-sm`}>Found Item</Text>
-                            <Text style={tw`text-emerald-100/80 text-[11px]`}>Post photo</Text>
-                        </View>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        onPress={() => router.push('/new-report?type=lost' as any)}
-                        style={[
-                            tw`flex-1 p-4 rounded-2xl flex-row items-center`,
+                            tw`flex-row items-center gap-2 p-2 rounded-2xl mb-4`,
                             {
                                 backgroundColor: COLORS.surface,
                                 borderWidth: 1,
@@ -242,106 +221,48 @@ export default function DashboardScreen() {
                             },
                         ]}
                     >
-                        <View
+                        <TouchableOpacity
+                            onPress={() => router.push('/new-report?type=found' as any)}
                             style={[
-                                tw`w-9 h-9 rounded-xl items-center justify-center mr-3`,
+                                tw`flex-1 py-2.5 rounded-xl flex-row items-center justify-center gap-1.5`,
+                                { backgroundColor: COLORS.primary },
+                            ]}
+                        >
+                            <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+                            <Text style={tw`text-white font-bold text-xs`}>Found</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            onPress={() => router.push('/new-report?type=lost' as any)}
+                            style={[
+                                tw`flex-1 py-2.5 rounded-xl flex-row items-center justify-center gap-1.5`,
                                 { backgroundColor: COLORS.lostBg },
                             ]}
                         >
-                            <Ionicons name="search" size={18} color={COLORS.lost} />
-                        </View>
-                        <View style={tw`flex-1`}>
-                            <Text style={[tw`font-bold text-sm`, { color: COLORS.text }]}>Report Lost</Text>
-                            <Text style={[tw`text-[11px]`, { color: COLORS.textMuted }]}>Start AI scan</Text>
-                        </View>
-                    </TouchableOpacity>
-                </View>
-
-                <TouchableOpacity
-                    onPress={() => router.push('/scan-tag' as any)}
-                    style={[
-                        tw`p-3.5 rounded-2xl flex-row items-center justify-center mb-6`,
-                        {
-                            backgroundColor: COLORS.surface,
-                            borderWidth: 1,
-                            borderColor: COLORS.border,
-                        },
-                    ]}
-                >
-                    <Ionicons name="qr-code-outline" size={18} color={COLORS.primary} style={tw`mr-2`} />
-                    <Text style={[tw`font-bold text-sm`, { color: COLORS.primary }]}>Scan Smart QR Tag</Text>
-                </TouchableOpacity>
-
-                {/* Live Feed Header + Search & Filter */}
-                <View style={tw`flex-row justify-between items-center mb-3 px-0.5`}>
-                    <Text style={[tw`font-extrabold text-base`, { color: COLORS.text }]}>
-                        Recent Campus Reports
-                    </Text>
-                    <TouchableOpacity onPress={onRefresh} style={tw`p-1`}>
-                        <Ionicons name="refresh" size={18} color={COLORS.textMuted} />
-                    </TouchableOpacity>
-                </View>
-
-                <View
-                    style={[
-                        tw`rounded-2xl px-3.5 py-2.5 flex-row items-center mb-3`,
-                        {
-                            backgroundColor: COLORS.surface,
-                            borderWidth: 1,
-                            borderColor: COLORS.border,
-                        },
-                    ]}
-                >
-                    <Ionicons name="search" size={17} color={COLORS.textMuted} />
-                    <TextInput
-                        style={[tw`flex-1 ml-2.5 text-sm font-medium`, { color: COLORS.text }]}
-                        placeholder="Search items or locations..."
-                        placeholderTextColor={COLORS.textMuted}
-                        value={searchQuery}
-                        onChangeText={setSearchQuery}
-                    />
-                    {searchQuery.length > 0 && (
-                        <TouchableOpacity onPress={() => setSearchQuery('')}>
-                            <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+                            <Ionicons name="search" size={15} color={COLORS.lost} />
+                            <Text style={[tw`font-bold text-xs`, { color: COLORS.lost }]}>Lost</Text>
                         </TouchableOpacity>
-                    )}
-                </View>
 
-                <View style={tw`flex-row gap-2 mb-4`}>
-                    {(['all', 'lost', 'found'] as const).map((pill) => {
-                        const active = typeFilter === pill;
-                        return (
-                            <TouchableOpacity
-                                key={pill}
-                                onPress={() => setTypeFilter(pill)}
-                                style={[
-                                    tw`px-3.5 py-1.5 rounded-full`,
-                                    {
-                                        backgroundColor: active ? COLORS.primary : COLORS.surface,
-                                        borderWidth: 1,
-                                        borderColor: active ? COLORS.primary : COLORS.border,
-                                    },
-                                ]}
-                            >
-                                <Text
-                                    style={[
-                                        tw`text-xs font-bold capitalize`,
-                                        { color: active ? '#FFFFFF' : COLORS.textSecondary },
-                                    ]}
-                                >
-                                    {pill}
-                                </Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </View>
+                        <TouchableOpacity
+                            onPress={() => router.push('/scan-tag' as any)}
+                            style={[
+                                tw`flex-1 py-2.5 rounded-xl flex-row items-center justify-center gap-1.5`,
+                                {
+                                    backgroundColor: COLORS.surfaceMuted,
+                                    borderWidth: 1,
+                                    borderColor: COLORS.border,
+                                },
+                            ]}
+                        >
+                            <Ionicons name="qr-code-outline" size={15} color={COLORS.primary} />
+                            <Text style={[tw`font-bold text-xs`, { color: COLORS.text }]}>Scan QR</Text>
+                        </TouchableOpacity>
+                    </View>
 
-                {loading ? (
-                    <ActivityIndicator size="large" color={COLORS.primary} style={tw`mt-8`} />
-                ) : filteredFeed.length === 0 ? (
+                    {/* Search Bar */}
                     <View
                         style={[
-                            tw`items-center justify-center py-10 rounded-2xl`,
+                            tw`rounded-full px-4 py-2.5 flex-row items-center mb-3.5`,
                             {
                                 backgroundColor: COLORS.surface,
                                 borderWidth: 1,
@@ -349,91 +270,198 @@ export default function DashboardScreen() {
                             },
                         ]}
                     >
-                        <Ionicons name="folder-open-outline" size={40} color={COLORS.textMuted} />
-                        <Text style={[tw`mt-3 text-sm font-semibold`, { color: COLORS.textMuted }]}>
-                            {feed.length === 0 ? 'No active reports yet' : 'No matching reports found'}
-                        </Text>
+                        <Ionicons name="search" size={17} color={COLORS.textMuted} />
+                        <TextInput
+                            style={[tw`flex-1 ml-2.5 text-sm font-medium`, { color: COLORS.text }]}
+                            placeholder="Search items or campus zones..."
+                            placeholderTextColor={COLORS.textMuted}
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                        />
+                        {searchQuery.length > 0 && (
+                            <TouchableOpacity onPress={() => setSearchQuery('')}>
+                                <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+                            </TouchableOpacity>
+                        )}
                     </View>
-                ) : (
-                    filteredFeed.map((item) => {
-                        const thumbUrl = resolveAssetUrl(item.images?.[0]?.url);
-                        const isFound = item.type === 'found';
 
-                        return (
-                            <TouchableOpacity
-                                key={item._id}
-                                onPress={() => router.push(`/report/${item._id}` as any)}
-                                style={[
-                                    tw`p-3.5 rounded-2xl mb-3 flex-row items-center`,
-                                    {
-                                        backgroundColor: COLORS.surface,
-                                        borderWidth: 1,
-                                        borderColor: COLORS.border,
-                                    },
-                                ]}
-                            >
-                                {thumbUrl ? (
-                                    <Image
-                                        source={{ uri: thumbUrl }}
-                                        style={[tw`w-14 h-14 rounded-xl mr-3.5`, { backgroundColor: COLORS.surfaceMuted }]}
-                                        resizeMode="cover"
-                                    />
-                                ) : (
-                                    <View
+                    {/* Filter Pills with Counts */}
+                    <View style={tw`flex-row gap-2 mb-5`}>
+                        {([
+                            { key: 'all', label: `All (${feed.length})` },
+                            { key: 'lost', label: `Lost (${lostCount})` },
+                            { key: 'found', label: `Found (${foundCount})` },
+                        ] as const).map((pill) => {
+                            const active = typeFilter === pill.key;
+                            return (
+                                <TouchableOpacity
+                                    key={pill.key}
+                                    onPress={() => setTypeFilter(pill.key)}
+                                    style={[
+                                        tw`px-4 py-2 rounded-full`,
+                                        {
+                                            backgroundColor: active ? COLORS.ink : COLORS.surface,
+                                            borderWidth: 1,
+                                            borderColor: active ? COLORS.ink : COLORS.border,
+                                        },
+                                    ]}
+                                >
+                                    <Text
                                         style={[
-                                            tw`w-14 h-14 rounded-xl mr-3.5 items-center justify-center`,
-                                            {
-                                                backgroundColor: isFound ? COLORS.foundBg : COLORS.lostBg,
-                                            },
+                                            tw`text-xs font-bold`,
+                                            { color: active ? '#FFFFFF' : COLORS.textSecondary },
                                         ]}
                                     >
-                                        <Ionicons
-                                            name={(item.categoryId?.icon as any) || 'cube-outline'}
-                                            size={22}
-                                            color={isFound ? COLORS.found : COLORS.lost}
-                                        />
-                                    </View>
-                                )}
-
-                                <View style={tw`flex-1 mr-2`}>
-                                    <View style={tw`flex-row items-center gap-1.5 mb-0.5`}>
-                                        <View
-                                            style={[
-                                                tw`px-2 py-0.5 rounded-md`,
-                                                { backgroundColor: isFound ? COLORS.foundBg : COLORS.lostBg },
-                                            ]}
-                                        >
-                                            <Text
-                                                style={[
-                                                    tw`text-[10px] font-extrabold uppercase`,
-                                                    { color: isFound ? COLORS.found : COLORS.lost },
-                                                ]}
-                                            >
-                                                {isFound ? 'Found' : 'Lost'}
-                                            </Text>
-                                        </View>
-                                        {item.categoryId?.name && (
-                                            <Text style={[tw`text-[11px] font-medium`, { color: COLORS.textMuted }]}>
-                                                {item.categoryId.name}
-                                            </Text>
-                                        )}
-                                    </View>
-                                    <Text style={[tw`font-bold text-base`, { color: COLORS.text }]} numberOfLines={1}>
-                                        {item.itemName}
+                                        {pill.label}
                                     </Text>
-                                    <View style={tw`flex-row items-center mt-0.5`}>
-                                        <Ionicons name="location-outline" size={12} color={COLORS.textMuted} />
-                                        <Text style={[tw`text-xs ml-1`, { color: COLORS.textSecondary }]} numberOfLines={1}>
-                                            {item.locationId?.name || 'Campus'}
-                                        </Text>
-                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
+                    {/* Grouped Location Sections */}
+                    {loading ? (
+                        <ActivityIndicator size="large" color={COLORS.primary} style={tw`mt-8`} />
+                    ) : groupedLocations.length === 0 ? (
+                        <View
+                            style={[
+                                tw`items-center justify-center py-10 rounded-2xl`,
+                                {
+                                    backgroundColor: COLORS.surface,
+                                    borderWidth: 1,
+                                    borderColor: COLORS.border,
+                                },
+                            ]}
+                        >
+                            <Ionicons name="folder-open-outline" size={38} color={COLORS.textMuted} />
+                            <Text style={[tw`mt-3 text-sm font-semibold`, { color: COLORS.textMuted }]}>
+                                {feed.length === 0 ? 'No active reports yet' : 'No matching reports found'}
+                            </Text>
+                        </View>
+                    ) : (
+                        groupedLocations.map((group) => (
+                            <View key={group.locationName} style={tw`mb-5`}>
+                                <View style={tw`flex-row items-center justify-between px-1 mb-2`}>
+                                    <Text
+                                        style={[
+                                            tw`text-[11px] font-bold uppercase tracking-widest`,
+                                            { color: COLORS.textSecondary },
+                                        ]}
+                                    >
+                                        {group.locationName}
+                                    </Text>
+                                    <Text
+                                        style={[
+                                            tw`text-[10px] font-bold uppercase tracking-wider font-mono`,
+                                            { color: COLORS.textMuted },
+                                        ]}
+                                    >
+                                        {group.items.length} {group.items.length === 1 ? 'report' : 'reports'}
+                                    </Text>
                                 </View>
 
-                                <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-                            </TouchableOpacity>
-                        );
-                    })
-                )}
+                                <View
+                                    style={[
+                                        tw`rounded-2xl overflow-hidden`,
+                                        {
+                                            backgroundColor: COLORS.surface,
+                                            borderWidth: 1,
+                                            borderColor: COLORS.border,
+                                        },
+                                    ]}
+                                >
+                                    {group.items.map((item, idx) => {
+                                        const thumbUrl = resolveAssetUrl(item.images?.[0]?.url);
+                                        const isFound = item.type === 'found';
+                                        const matchBadge = matchedReportIds[item._id];
+                                        const categoryLabel = item.categoryId?.name || 'Item';
+                                        const subtitle = matchBadge
+                                            ? `${categoryLabel} · ${matchBadge}`
+                                            : categoryLabel;
+
+                                        return (
+                                            <TouchableOpacity
+                                                key={item._id}
+                                                onPress={() => router.push(`/report/${item._id}` as any)}
+                                                style={[
+                                                    tw`px-4 py-3.5 flex-row items-center`,
+                                                    idx > 0
+                                                        ? { borderTopWidth: 1, borderTopColor: COLORS.surfaceMuted }
+                                                        : null,
+                                                ]}
+                                            >
+                                                {thumbUrl ? (
+                                                    <Image
+                                                        source={{ uri: thumbUrl }}
+                                                        style={[
+                                                            tw`w-12 h-12 rounded-xl mr-3.5`,
+                                                            { backgroundColor: COLORS.surfaceMuted },
+                                                        ]}
+                                                        resizeMode="cover"
+                                                    />
+                                                ) : (
+                                                    <View
+                                                        style={[
+                                                            tw`w-12 h-12 rounded-xl mr-3.5 items-center justify-center`,
+                                                            {
+                                                                backgroundColor: isFound
+                                                                    ? COLORS.foundBg
+                                                                    : COLORS.lostBg,
+                                                            },
+                                                        ]}
+                                                    >
+                                                        <Ionicons
+                                                            name={(item.categoryId?.icon as any) || 'cube-outline'}
+                                                            size={20}
+                                                            color={isFound ? COLORS.found : COLORS.lost}
+                                                        />
+                                                    </View>
+                                                )}
+
+                                                <View style={tw`flex-1 mr-3`}>
+                                                    <Text
+                                                        style={[tw`font-bold text-[15px]`, { color: COLORS.text }]}
+                                                        numberOfLines={1}
+                                                    >
+                                                        {item.itemName}
+                                                    </Text>
+                                                    <Text
+                                                        style={[tw`text-xs mt-0.5 font-medium`, { color: COLORS.textMuted }]}
+                                                        numberOfLines={1}
+                                                    >
+                                                        {subtitle}
+                                                    </Text>
+                                                </View>
+
+                                                <View
+                                                    style={[
+                                                        tw`px-2.5 py-1 rounded-full`,
+                                                        {
+                                                            backgroundColor: isFound
+                                                                ? COLORS.foundBg
+                                                                : COLORS.lostBg,
+                                                        },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            tw`text-[10px] font-extrabold uppercase tracking-wide`,
+                                                            {
+                                                                color: isFound ? COLORS.found : COLORS.lost,
+                                                            },
+                                                        ]}
+                                                    >
+                                                        {isFound ? 'Found' : 'Lost'}
+                                                    </Text>
+                                                </View>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            </View>
+                        ))
+                    )}
+                </View>
             </ScrollView>
         </SafeAreaView>
     );
