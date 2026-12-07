@@ -4,10 +4,10 @@ import api from '../api/axios';
 import {
     Loader2, Database, CheckCircle, XCircle,
     Eye, X, MapPin, Calendar, Clock, Tag, User, Image as ImageIcon,
-    FileText, AlertCircle, ChevronRight, QrCode, Search,
+    FileText, AlertCircle, ChevronRight, Search,
     ChevronDown, ChevronUp, ChevronLeft
 } from 'lucide-react';
-import QRCode from 'react-qr-code';
+import SmartTagCard from '../components/ui/SmartTagCard';
 import toast from 'react-hot-toast';
 import {
     createColumnHelper,
@@ -183,21 +183,12 @@ const ReportDetailModal = ({ report, onClose, onStatusChange, actionLoading }) =
                     </div>
 
                     {/* PHYSICAL SMART TAG FOR ADMINS (Found items only) */}
-                    {report.type === 'found' && (
-                        <div className="bg-slate-900 dark:bg-stone-950 border border-slate-800 dark:border-stone-800 rounded-xl p-4 flex gap-4 mt-6 print-this">
-                            <div className="bg-white p-2 rounded-lg shrink-0">
-                                <QRCode value={`${window.location.origin}/report/${report._id}`} size={64} />
-                            </div>
-                            <div>
-                                <p className="text-[10px] font-extrabold text-blue-400 dark:text-blue-300 uppercase tracking-widest flex items-center gap-1.5 mb-1">
-                                    <QrCode className="w-3.5 h-3.5" /> Inventory Smart Tag
-                                </p>
-                                <p className="text-xs text-slate-300 dark:text-stone-300 font-medium leading-relaxed">
-                                    Print this tag and attach it to the found physical item in your locker. Users can scan it to instantly pull up this asset.
-                                </p>
-                            </div>
-                        </div>
-                    )}
+                    <SmartTagCard
+                        report={report}
+                        variant="dark"
+                        title="Inventory Smart Tag"
+                        description="Print this tag and attach it to the found physical item in your locker. Users can scan it to instantly pull up this asset."
+                    />
                 </div>
 
                 {/* Footer — action buttons */}
