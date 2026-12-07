@@ -44,9 +44,25 @@ export default function MatchResolutionScreen() {
             setActionLoading(true);
             await api.patch(`/matching/${id}`, { status });
             Alert.alert('Success', `Match successfully ${status}`);
-            setMatch({ ...match, status });
+            fetchMatch();
         } catch (error) {
             Alert.alert('Error', 'Failed to update match status');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const handleVerifyCollection = async () => {
+        if (!match?.pickupCode) return;
+        try {
+            setActionLoading(true);
+            const res = await api.post(`/matching/${id}/verify-collection`, {
+                confirmationCode: match.pickupCode,
+            });
+            Alert.alert('Collection Verified', res.data?.message || 'Shelf released.');
+            fetchMatch();
+        } catch (err: any) {
+            Alert.alert('Error', err.response?.data?.message || 'Failed to verify collection');
         } finally {
             setActionLoading(false);
         }
@@ -324,6 +340,36 @@ export default function MatchResolutionScreen() {
                             <Text style={[tw`text-xs font-bold ml-2`, { color: COLORS.primary }]}>
                                 Contact: {foundReportId.userId.email}
                             </Text>
+                        </View>
+                    )}
+                    {match.pickupCode && foundReportId?.status === 'active' && (
+                        <View
+                            style={[
+                                tw`mt-3 pt-3`,
+                                { borderTopWidth: 1, borderTopColor: COLORS.border },
+                            ]}
+                        >
+                            <View style={tw`flex-row items-center justify-between mb-2.5`}>
+                                <Text style={[tw`text-xs font-bold`, { color: COLORS.textSecondary }]}>
+                                    Pickup Confirmation Code
+                                </Text>
+                                <Text style={[tw`font-extrabold text-sm tracking-widest`, { color: COLORS.found }]}>
+                                    {match.pickupCode}
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                disabled={actionLoading}
+                                onPress={handleVerifyCollection}
+                                style={[
+                                    tw`rounded-xl py-3 items-center justify-center flex-row`,
+                                    { backgroundColor: COLORS.found },
+                                ]}
+                            >
+                                <Ionicons name="checkmark-done" size={16} color="#FFFFFF" />
+                                <Text style={tw`text-white font-bold text-xs ml-1.5`}>
+                                    Confirm Collected & Free Shelf
+                                </Text>
+                            </TouchableOpacity>
                         </View>
                     )}
                 </View>

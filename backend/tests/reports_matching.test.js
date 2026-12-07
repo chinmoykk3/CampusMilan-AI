@@ -264,5 +264,82 @@ describe('Reports, Matching & Notifications API', () => {
             .send({});
         expect(autoAssignRes.status).toBe(200);
         expect(autoAssignRes.body.data.report.lockerNumber).toBe(1);
+
+        // Lost owner sees pickupCode in /api/matching, finder does not
+        const lostMatchesRes = await request(app)
+            .get('/api/matching')
+            .set('Authorization', `Bearer ${ownerLost.token}`);
+        expect(lostMatchesRes.status).toBe(200);
+        const targetMatch = lostMatchesRes.body.data.find(
+            (m) => m.foundReportId._id === found1._id
+        );
+        expect(targetMatch).toBeDefined();
+        expect(targetMatch.pickupCode).toMatch(/^\d{6}$/);
+
+        const finderMatchesRes = await request(app)
+            .get('/api/matching')
+            .set('Authorization', `Bearer ${ownerFound.token}`);
+        expect(finderMatchesRes.status).toBe(200);
+        const finderView = finderMatchesRes.body.data.find(
+            (m) => m.foundReportId._id === found1._id
+        );
+        expect(finderView.pickupCode).toBeUndefined();
+
+        // Wrong confirmation code at kiosk is rejected
+        const wrongCodeRes = await request(app)
+            .post('/api/reports/kiosk/verify-collection')
+            .send({ identifier: '17', confirmationCode: '000000' });
+        expect(wrongCodeRes.status).toBe(403);
+
+        // Correct confirmation code verifies pickup and frees Locker #17
+        const verifyRes = await request(app)
+            .post('/api/reports/kiosk/verify-collection')
+            .send({ identifier: '17', confirmationCode: targetMatch.pickupCode });
+        expect(verifyRes.status).toBe(200);
+        expect(verifyRes.body.data.freedLocker).toBe(17);
+        expect(verifyRes.body.data.availableLockersCount).toBe(99); // Locker 1 is still used by found2
+
+        const updatedFound1 = await Report.findById(found1._id).lean();
+        const updatedLost = await Report.findById(lostRes.body.data.report._id).lean();
+        expect(updatedFound1.status).toBe('resolved');
+        expect(updatedFound1.lockerNumber).toBeNull();
+        expect(updatedFound1.collectedFromLocker).toBe(17);
+        expect(updatedLost.status).toBe('resolved');
+
+        // Locker #17 is now available again for new found items
+        const reuseLockerRes = await request(app)
+            .post(`/api/reports/kiosk/${found2.foundCode}/assign-locker`)
+            .send({ lockerNumber: 17 });
+        expect(reuseLockerRes.status).toBe(200);
+        expect(reuseLockerRes.body.data.report.lockerNumber).toBe(17);
+
+        // Outsider cannot verify match collection via authenticated endpoint, lost owner can
+        const matchForFound2 = await Match.findOneAndUpdate(
+            {
+                lostReportId: lostRes.body.data.report._id,
+                foundReportId: found2._id,
+            },
+            {
+                $set: {
+                    scores: { overall: 0.9 },
+                    status: 'potential',
+                    pickupCode: '654321',
+                },
+            },
+            { upsert: true, new: true }
+        );
+        const outsiderVerify = await request(app)
+            .post(`/api/matching/${matchForFound2._id}/verify-collection`)
+            .set('Authorization', `Bearer ${outsider.token}`)
+            .send({ confirmationCode: '654321' });
+        expect(outsiderVerify.status).toBe(403);
+
+        const ownerVerify = await request(app)
+            .post(`/api/matching/${matchForFound2._id}/verify-collection`)
+            .set('Authorization', `Bearer ${ownerLost.token}`)
+            .send({ confirmationCode: '654321' });
+        expect(ownerVerify.status).toBe(200);
+        expect(ownerVerify.body.data.freedLocker).toBe(17);
+        expect(ownerVerify.body.data.availableLockersCount).toBe(100);
     });
 });

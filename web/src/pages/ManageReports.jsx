@@ -240,6 +240,16 @@ const ReportDetailModal = ({ report, onClose, onStatusChange, onLockerSave, acti
                                     </button>
                                 )}
                             </div>
+                            {report.collectionCode && (
+                                <p className="text-xs font-semibold text-stone-600 dark:text-stone-300">
+                                    Staff Backup Pickup Code: <span className="font-mono font-extrabold text-[#064E3B] dark:text-emerald-300">{report.collectionCode}</span>
+                                </p>
+                            )}
+                            {report.collectedFromLocker && (
+                                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                    Collected &amp; verified from Locker #{report.collectedFromLocker}
+                                </p>
+                            )}
                         </div>
                     )}
 

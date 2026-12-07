@@ -185,7 +185,7 @@ const sendPasswordResetOTP = async (email, otp) => {
 };
 
 const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score, options = {}) => {
-    const { lockerNumber = null, foundCode = null } = options;
+    const { lockerNumber = null, foundCode = null, pickupCode = null } = options;
     const percentage = Math.round(score * 100);
     const lockerText = lockerNumber
         ? `Shelf / Locker #${lockerNumber} (Lost & Found Room)`
@@ -195,7 +195,7 @@ const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score, 
     console.log(`🤖 AI MATCH ALERT INTERCEPTED`);
     console.log(`To: ${email}`);
     console.log(`Subject: Campus Search AI - Potential Match Found! (${percentage}%)`);
-    console.log(`Body: We found a potential match for '${lostItemName}'. Storage: ${lockerText}.`);
+    console.log(`Body: We found a potential match for '${lostItemName}'. Storage: ${lockerText}.${pickupCode ? ` Confirmation Code: ${pickupCode}` : ""}`);
     console.log(`================================\n`);
 
     await dispatchMail(
@@ -211,11 +211,19 @@ const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score, 
                         <p>Hello,</p>
                         <p>Our multimodal AI engine discovered a <strong>${percentage}% similar</strong> found item that closely matches your missing item report.</p>
 
-                        ${lockerNumber ? `
+                        ${(lockerNumber || pickupCode) ? `
                         <div style="background: #ecfdf5; border: 2px solid #064e3b; border-radius: 10px; padding: 16px; margin: 18px 0; text-align: center;">
+                            ${lockerNumber ? `
                             <div style="font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #065f46;">Lost &amp; Found Room Shelf Location</div>
                             <div style="font-size: 24px; font-weight: 800; color: #064e3b; margin-top: 4px;">Shelf / Locker #${lockerNumber}</div>
+                            ` : ""}
                             ${foundCode ? `<div style="font-size: 12px; color: #047857; margin-top: 4px;">Found Item ID: <strong>${foundCode}</strong></div>` : ""}
+                            ${pickupCode ? `
+                            <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed #6ee7b7;">
+                                <div style="font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #065f46;">Pickup Confirmation Code</div>
+                                <div style="font-size: 26px; font-weight: 800; letter-spacing: 6px; color: #064e3b; margin-top: 4px; font-family: monospace;">${pickupCode}</div>
+                            </div>
+                            ` : ""}
                         </div>
                         ` : ""}
                         
@@ -224,12 +232,13 @@ const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score, 
                             <strong>Matched Found Item:</strong> ${foundItemName}<br/>
                             ${foundCode ? `<strong>Found Item ID:</strong> ${foundCode}<br/>` : ""}
                             <strong>Shelf / Locker:</strong> ${lockerText}<br/>
+                            ${pickupCode ? `<strong>Confirmation Code:</strong> ${pickupCode}<br/>` : ""}
                             <strong>Confidence Score:</strong> ${percentage}%
                         </div>
                         
                         <p style="color: #64748b; font-size: 14px;">${lockerNumber
-                            ? `Please review the match on your dashboard and head to <strong>Shelf / Locker #${lockerNumber}</strong> in the Lost &amp; Found Room to verify and claim your item.`
-                            : "Please log in to your Campus Search AI Dashboard to review the image, location, and similarity breakdown."
+                            ? `Please collect your item from <strong>Shelf / Locker #${lockerNumber}</strong> in the Lost &amp; Found Room, then enter your confirmation code on the room kiosk (or in your Matches page) so the shelf becomes available again.`
+                            : "Once the finder checks this item into a locker shelf, you will also receive the exact shelf number. Keep this confirmation code handy to verify pickup and free the locker."
                         }</p>
                         
                         <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/matches" style="display:inline-block; padding: 12px 24px; background-color: #064e3b; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 15px;">Review Matches</a>
@@ -242,13 +251,13 @@ const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score, 
     );
 };
 
-const sendLockerPlacementEmail = async (email, { lostItemName, foundItemName, lockerNumber, foundCode, score }) => {
+const sendLockerPlacementEmail = async (email, { lostItemName, foundItemName, lockerNumber, foundCode, score, pickupCode = null }) => {
     const percentage = score ? Math.round(score * 100) : null;
     console.log(`\n================================`);
     console.log(`🗄️ LOCKER SHELF ALERT INTERCEPTED`);
     console.log(`To: ${email}`);
     console.log(`Subject: Your Matched Item Placed in Shelf / Locker #${lockerNumber}`);
-    console.log(`Body: '${foundItemName}' matched to your lost '${lostItemName}' is now in Shelf / Locker #${lockerNumber}.`);
+    console.log(`Body: '${foundItemName}' matched to your lost '${lostItemName}' is now in Shelf / Locker #${lockerNumber}.${pickupCode ? ` Confirmation Code: ${pickupCode}` : ""}`);
     console.log(`================================\n`);
 
     await dispatchMail(
@@ -266,16 +275,23 @@ const sendLockerPlacementEmail = async (email, { lostItemName, foundItemName, lo
                             <div style="font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #065f46;">Lost &amp; Found Room</div>
                             <div style="font-size: 28px; font-weight: 800; color: #064e3b; margin-top: 4px;">Shelf / Locker #${lockerNumber}</div>
                             ${foundCode ? `<div style="font-size: 12px; color: #047857; margin-top: 4px;">Found Item ID: <strong>${foundCode}</strong></div>` : ""}
+                            ${pickupCode ? `
+                            <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed #6ee7b7;">
+                                <div style="font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #065f46;">Pickup Confirmation Code</div>
+                                <div style="font-size: 26px; font-weight: 800; letter-spacing: 6px; color: #064e3b; margin-top: 4px; font-family: monospace;">${pickupCode}</div>
+                            </div>
+                            ` : ""}
                         </div>
 
                         <div style="background: #f8fafc; padding: 16px; margin: 18px 0; border-left: 4px solid #064e3b;">
                             <strong>Your Lost Report:</strong> ${lostItemName}<br/>
                             <strong>Matched Found Item:</strong> ${foundItemName}<br/>
                             ${percentage !== null ? `<strong>AI Match Confidence:</strong> ${percentage}%<br/>` : ""}
-                            <strong>Shelf Location:</strong> Locker #${lockerNumber} (of 100)
+                            <strong>Shelf Location:</strong> Locker #${lockerNumber} (of 100)<br/>
+                            ${pickupCode ? `<strong>Confirmation Code:</strong> ${pickupCode}<br/>` : ""}
                         </div>
 
-                        <p style="color: #64748b; font-size: 14px;">Visit the Lost &amp; Found Room and check <strong>Shelf / Locker #${lockerNumber}</strong> to confirm and collect your item.</p>
+                        <p style="color: #64748b; font-size: 14px;">Visit the Lost &amp; Found Room, collect your item from <strong>Shelf / Locker #${lockerNumber}</strong>, and enter your <strong>Confirmation Code</strong> on the room computer (or your Matches page) to verify collection and free the locker.</p>
 
                         <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/matches" style="display:inline-block; padding: 12px 24px; background-color: #064e3b; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 12px;">View Match Details</a>
                         <p style="text-align: center; margin-top: 32px; font-size: 12px; color: #94a3b8;">Campus Search AI © 2026</p>
@@ -286,11 +302,79 @@ const sendLockerPlacementEmail = async (email, { lostItemName, foundItemName, lo
     );
 };
 
+const sendPickupCodeEmail = async (email, { lostItemName, foundItemName, lockerNumber, foundCode, pickupCode }) => {
+    console.log(`\n================================`);
+    console.log(`🔐 PICKUP CONFIRMATION CODE INTERCEPTED`);
+    console.log(`To: ${email}`);
+    console.log(`Subject: Your Pickup Confirmation Code (${pickupCode}) — ${lostItemName}`);
+    console.log(`Body: Confirmation Code: ${pickupCode}${lockerNumber ? ` | Locker #${lockerNumber}` : ""}`);
+    console.log(`================================\n`);
+
+    await dispatchMail(
+        {
+            from: `"Campus Search AI" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject: lockerNumber
+                ? `Pickup Code ${pickupCode} — Shelf / Locker #${lockerNumber}`
+                : `Pickup Confirmation Code (${pickupCode}) — ${lostItemName}`,
+            html: `
+                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                        <h2 style="color: #064e3b; text-align: center;">Your Pickup Confirmation Code</h2>
+                        <p>Hello,</p>
+                        <p>Your match for <strong>${lostItemName}</strong> (${foundItemName}) is confirmed. Use the private confirmation code below after collecting the item so the locker shelf can be released cleanly:</p>
+
+                        <div style="background: #ecfdf5; border: 2px solid #064e3b; border-radius: 10px; padding: 18px; margin: 18px 0; text-align: center;">
+                            ${lockerNumber ? `<div style="font-size: 14px; font-weight: 800; color: #064e3b; margin-bottom: 8px;">Shelf / Locker #${lockerNumber}</div>` : ""}
+                            ${foundCode ? `<div style="font-size: 12px; color: #047857; margin-bottom: 8px;">Found Item ID: <strong>${foundCode}</strong></div>` : ""}
+                            <div style="font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #065f46;">Confirmation Code</div>
+                            <div style="font-size: 30px; font-weight: 800; letter-spacing: 6px; color: #064e3b; margin-top: 4px; font-family: monospace;">${pickupCode}</div>
+                        </div>
+
+                        <p style="color: #64748b; font-size: 14px;">Enter this code on the Lost &amp; Found Room computer (<strong>Collect Item &amp; Free Shelf</strong> tab) or in your Matches page right after picking up the item.</p>
+                    </div>
+                `
+        },
+        "Pickup code mail dispatch failed. Continuing with console fallback"
+    );
+};
+
+const sendCollectionReceiptEmail = async (emails, { itemName, foundCode, freedLocker }) => {
+    const validEmails = (emails || []).filter(Boolean);
+    if (validEmails.length === 0) return;
+
+    console.log(`\n================================`);
+    console.log(`✅ COLLECTION VERIFIED INTERCEPTED`);
+    console.log(`To: ${validEmails.join(", ")}`);
+    console.log(`Subject: Item Collected & Verified — ${itemName}`);
+    console.log(`Body: '${itemName}' (${foundCode}) collected.${freedLocker ? ` Shelf / Locker #${freedLocker} is now open.` : ""}`);
+    console.log(`================================\n`);
+
+    await dispatchMail(
+        {
+            from: `"Campus Search AI" <${process.env.SMTP_USER}>`,
+            to: validEmails,
+            subject: `Collection Verified — ${itemName}`,
+            html: `
+                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                        <h2 style="color: #064e3b; text-align: center;">Item Collected &amp; Verified</h2>
+                        <p>Hello,</p>
+                        <p>The collection of <strong>${itemName}</strong> (${foundCode}) has been verified and the case is now marked resolved.</p>
+                        ${freedLocker ? `<p style="color: #064e3b; font-weight: bold;">Shelf / Locker #${freedLocker} has been released and is available again.</p>` : ""}
+                        <p style="text-align: center; margin-top: 30px; font-size: 12px; color: #94a3b8;">Campus Search AI © 2026</p>
+                    </div>
+                `
+        },
+        "Collection receipt mail dispatch failed. Continuing with console fallback"
+    );
+};
+
 module.exports = {
     sendOTP,
     sendResolutionReport,
     sendMatchHandoffEmail,
     sendPasswordResetOTP,
     sendAIMatchAlertEmail,
-    sendLockerPlacementEmail
+    sendLockerPlacementEmail,
+    sendPickupCodeEmail,
+    sendCollectionReceiptEmail
 };

@@ -8,6 +8,7 @@ const {
     remove,
     kioskLookup,
     kioskAssignLocker,
+    kioskVerifyCollection,
 } = require("./report.controller");
 
 const authenticate = require("../middleware/authenticate");
@@ -32,6 +33,7 @@ router.get("/public", async (req, res, next) => {
 
 // Lost & Found Room Kiosk endpoints (strictly non-PII active found-item lookup & shelf assignment)
 router.get("/kiosk/:code", kioskLookup);
+router.post("/kiosk/verify-collection", kioskVerifyCollection);
 router.post("/kiosk/:code/assign-locker", kioskAssignLocker);
 
 router.use(authenticate);

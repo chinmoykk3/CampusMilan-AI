@@ -6,6 +6,7 @@ const {
     deleteReport,
     getKioskFoundReport,
     assignKioskLocker,
+    verifyCollectionAndReleaseLocker,
 } = require("./report.service");
 
 const {
@@ -271,6 +272,26 @@ const kioskAssignLocker = async (req, res, next) => {
     }
 };
 
+const kioskVerifyCollection = async (req, res, next) => {
+    try {
+        const result = await verifyCollectionAndReleaseLocker({
+            identifier: req.body?.identifier,
+            confirmationCode: req.body?.confirmationCode,
+            ipAddress: req.ip,
+            userAgent: req.get("user-agent"),
+        });
+        res.status(200).json({
+            success: true,
+            message: result.freedLocker
+                ? `Collection verified. Shelf / Locker #${result.freedLocker} is now available again.`
+                : "Collection verified.",
+            data: result,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     create,
     getReports,
@@ -279,4 +300,5 @@ module.exports = {
     remove,
     kioskLookup,
     kioskAssignLocker,
+    kioskVerifyCollection,
 };

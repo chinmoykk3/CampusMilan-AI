@@ -81,6 +81,20 @@ const matchSchema = new mongoose.Schema(
             type: String,
             default: null,
         },
+
+        pickupCode: {
+            type: String,
+            uppercase: true,
+            trim: true,
+            index: true,
+            sparse: true,
+            default: null,
+        },
+
+        collectedAt: {
+            type: Date,
+            default: null,
+        },
     },
     {
         timestamps: true,

@@ -7,9 +7,13 @@ const Location = require("../models/Location");
 const AuditLog = require("../models/AuditLog");
 const Match = require("../models/Match");
 const Notification = require("../models/Notification");
-const { sendLockerPlacementEmail } = require("../utils/mailer");
+const {
+    sendLockerPlacementEmail,
+    sendCollectionReceiptEmail,
+} = require("../utils/mailer");
 
 const TOTAL_LOCKERS = 100;
+const generateSixDigitCode = () => String(crypto.randomInt(100000, 1000000));
 
 const generateUniqueFoundCode = async () => {
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -53,19 +57,22 @@ const notifyMatchesForLockerPlacement = async (foundReport) => {
         const matches = await Match.find({
             foundReportId: foundReport._id,
             status: { $in: ["potential", "confirmed"] },
-        })
-            .populate({
-                path: "lostReportId",
-                select: "itemName userId",
-                populate: { path: "userId", select: "email" },
-            })
-            .lean();
+        }).populate({
+            path: "lostReportId",
+            select: "itemName userId",
+            populate: { path: "userId", select: "email" },
+        });
 
         const effectiveCode =
             foundReport.foundCode ||
             `FND-${foundReport._id.toString().slice(-6).toUpperCase()}`;
 
         for (const match of matches) {
+            if (!match.pickupCode) {
+                match.pickupCode = generateSixDigitCode();
+                await match.save();
+            }
+
             const lostReport = match.lostReportId;
             const lostOwner = lostReport?.userId;
             if (!lostOwner?._id) continue;
@@ -74,7 +81,7 @@ const notifyMatchesForLockerPlacement = async (foundReport) => {
                 userId: lostOwner._id,
                 type: "potential_match",
                 title: `Item Placed in Locker #${foundReport.lockerNumber}`,
-                message: `Your matched "${lostReport.itemName}" (${foundReport.itemName}) has been placed in Shelf / Locker #${foundReport.lockerNumber} in the Lost & Found Room.`,
+                message: `Your matched "${lostReport.itemName}" (${foundReport.itemName}) is in Shelf / Locker #${foundReport.lockerNumber} in the Lost & Found Room. Confirmation Code: ${match.pickupCode}.`,
                 relatedReportId: lostReport._id,
                 relatedMatchId: match._id,
             });
@@ -86,6 +93,7 @@ const notifyMatchesForLockerPlacement = async (foundReport) => {
                     lockerNumber: foundReport.lockerNumber,
                     foundCode: effectiveCode,
                     score: match.scores?.overall ?? null,
+                    pickupCode: match.pickupCode,
                 }).catch(console.error);
             }
         }
@@ -200,6 +208,7 @@ const createReport = async ({
 
     if (type === "found") {
         reportData.foundCode = await generateUniqueFoundCode();
+        reportData.collectionCode = generateSixDigitCode();
     }
 
     if (latitude !== undefined && longitude !== undefined) {
@@ -302,6 +311,7 @@ const listReports = async ({
     const [reports, total] =
         await Promise.all([
             Report.find(filter)
+                .select(role === "admin" ? "+collectionCode" : undefined)
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(currentLimit)
@@ -345,6 +355,7 @@ const getReportById = async ({
     const report = await Report.findById(
         reportId
     )
+        .select(role === "admin" ? "+collectionCode" : undefined)
         .populate(
             "categoryId",
             "name slug description"
@@ -400,7 +411,8 @@ const updateReport = async ({
 
     const report = await Report.findById(
         reportId
-    );
+    )
+        .select(role === "admin" ? "+collectionCode" : undefined);
 
     if (!report) {
         const error = new Error(
@@ -539,6 +551,14 @@ const updateReport = async ({
         if (updates.status === "resolved" && !report.resolvedAt) {
             report.resolvedAt = new Date();
         }
+        // Release locker shelf when case leaves active status
+        if (updates.status !== "active" && report.lockerNumber) {
+            report.collectedFromLocker = report.lockerNumber;
+            report.lockerNumber = null;
+            if (!report.collectedAt && updates.status === "resolved") {
+                report.collectedAt = new Date();
+            }
+        }
         // If admin reopens the case, clear the resolvedAt stamp
         if (updates.status === "active") {
             report.resolvedAt = null;
@@ -606,7 +626,8 @@ const deleteReport = async ({
 
     const report = await Report.findById(
         reportId
-    );
+    )
+        .select(role === "admin" ? "+collectionCode" : undefined);
 
     if (!report) {
         const error = new Error(
@@ -802,6 +823,9 @@ const assignKioskLocker = async (code, requestedLockerNumber) => {
     if (!report.foundCode) {
         report.foundCode = `FND-${report._id.toString().slice(-6).toUpperCase()}`;
     }
+    if (!report.collectionCode) {
+        report.collectionCode = generateSixDigitCode();
+    }
     report.lockerNumber = targetLocker;
     report.lockerAssignedAt = new Date();
     await report.save();
@@ -820,6 +844,188 @@ const assignKioskLocker = async (code, requestedLockerNumber) => {
     };
 };
 
+const verifyCollectionAndReleaseLocker = async ({
+    identifier,
+    confirmationCode,
+    actorUserId = null,
+    ipAddress = null,
+    userAgent = null,
+}) => {
+    const trimmedIdentifier = String(identifier || "").trim();
+    const normalizedCode = String(confirmationCode || "").trim().toUpperCase();
+
+    if (!trimmedIdentifier || !normalizedCode) {
+        const error = new Error(
+            "Both Found Item ID (or Locker #) and Confirmation Code are required."
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    let report = null;
+    if (/^\d+$/.test(trimmedIdentifier)) {
+        const lockerNum = Number(trimmedIdentifier);
+        if (lockerNum < 1 || lockerNum > TOTAL_LOCKERS) {
+            const error = new Error(
+                `Locker number must be between 1 and ${TOTAL_LOCKERS}.`
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+        report = await Report.findOne({
+            type: "found",
+            status: "active",
+            lockerNumber: lockerNum,
+        })
+            .select("+collectionCode")
+            .populate("categoryId", "name")
+            .populate("locationId", "name building area")
+            .populate("userId", "name email");
+
+        if (!report) {
+            const error = new Error(
+                `No active item is currently stored in Locker #${lockerNum}.`
+            );
+            error.statusCode = 404;
+            throw error;
+        }
+    } else {
+        const resolved = await resolveFoundReportByCode(trimmedIdentifier);
+        report = await Report.findById(resolved._id)
+            .select("+collectionCode")
+            .populate("categoryId", "name")
+            .populate("locationId", "name building area")
+            .populate("userId", "name email");
+    }
+
+    const activeMatches = await Match.find({
+        foundReportId: report._id,
+        status: { $in: ["potential", "confirmed"] },
+    }).populate({
+        path: "lostReportId",
+        select: "itemName userId status",
+        populate: { path: "userId", select: "name email" },
+    });
+
+    const matchedByCode = activeMatches.find(
+        (m) => m.pickupCode && m.pickupCode.toUpperCase() === normalizedCode
+    );
+    const matchesMasterCode =
+        Boolean(report.collectionCode) &&
+        report.collectionCode.toUpperCase() === normalizedCode;
+
+    if (!matchedByCode && !matchesMasterCode) {
+        const error = new Error(
+            "Invalid confirmation code. Please enter the code from the confirmation email."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    const freedLocker = report.lockerNumber || null;
+    const now = new Date();
+    const effectiveFoundCode =
+        report.foundCode ||
+        `FND-${report._id.toString().slice(-6).toUpperCase()}`;
+
+    report.foundCode = effectiveFoundCode;
+    report.collectedFromLocker = freedLocker;
+    report.lockerNumber = null;
+    report.status = "resolved";
+    report.resolvedAt = report.resolvedAt || now;
+    report.collectedAt = now;
+    await report.save();
+
+    const targetMatch = matchedByCode || activeMatches.find((m) => m.status === "confirmed") || null;
+
+    if (targetMatch) {
+        targetMatch.status = "confirmed";
+        targetMatch.collectedAt = now;
+        await targetMatch.save();
+
+        await Match.updateMany(
+            {
+                foundReportId: report._id,
+                _id: { $ne: targetMatch._id },
+                status: "potential",
+            },
+            { $set: { status: "rejected" } }
+        );
+
+        if (targetMatch.lostReportId?._id) {
+            await Report.findByIdAndUpdate(targetMatch.lostReportId._id, {
+                $set: {
+                    status: "resolved",
+                    resolvedAt: now,
+                },
+            });
+        }
+    }
+
+    const notifications = [];
+    if (report.userId?._id) {
+        notifications.push({
+            userId: report.userId._id,
+            type: "report_update",
+            title: "Found Item Collected!",
+            message: `"${report.itemName}" (${effectiveFoundCode}) was verified as collected${freedLocker ? ` from Shelf / Locker #${freedLocker}` : ""}. Thank you for helping campus!`,
+            relatedReportId: report._id,
+            relatedMatchId: targetMatch?._id || null,
+        });
+    }
+
+    const lostOwner = targetMatch?.lostReportId?.userId;
+    if (lostOwner?._id) {
+        notifications.push({
+            userId: lostOwner._id,
+            type: "report_update",
+            title: "Collection Verified",
+            message: `Your pickup of "${report.itemName}" is verified${freedLocker ? ` and Shelf / Locker #${freedLocker} has been released` : ""}.`,
+            relatedReportId: targetMatch.lostReportId._id,
+            relatedMatchId: targetMatch._id,
+        });
+    }
+
+    if (notifications.length > 0) {
+        await Notification.insertMany(notifications);
+    }
+
+    const receiptEmails = [report.userId?.email, lostOwner?.email];
+    sendCollectionReceiptEmail(receiptEmails, {
+        itemName: report.itemName,
+        foundCode: effectiveFoundCode,
+        freedLocker,
+    }).catch(console.error);
+
+    const auditActorId = actorUserId || lostOwner?._id || report.userId?._id;
+    if (auditActorId) {
+        await AuditLog.create({
+            actorUserId: auditActorId,
+            action: "COLLECTION_VERIFIED",
+            entityType: "report",
+            entityId: report._id,
+            details: {
+                foundCode: effectiveFoundCode,
+                freedLocker,
+                matchId: targetMatch?._id || null,
+            },
+            ipAddress,
+            userAgent,
+        });
+    }
+
+    const occupancy = await getLockerOccupancy();
+
+    return {
+        report: formatKioskReport(report),
+        freedLocker,
+        collectedAt: now,
+        occupiedLockers: occupancy.occupiedLockers,
+        availableLockersCount: TOTAL_LOCKERS - occupancy.occupiedLockers.length,
+        totalLockers: TOTAL_LOCKERS,
+    };
+};
+
 module.exports = {
     createReport,
     listReports,
@@ -828,4 +1034,5 @@ module.exports = {
     deleteReport,
     getKioskFoundReport,
     assignKioskLocker,
+    verifyCollectionAndReleaseLocker,
 };

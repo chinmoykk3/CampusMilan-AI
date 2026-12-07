@@ -6,6 +6,7 @@ const {
     getUserMatches,
     getAllMatches,
     reviewMatch,
+    verifyMatchCollection,
 } = require("./matching.controller");
 
 const authenticate = require("../middleware/authenticate");
@@ -44,6 +45,12 @@ router.patch(
     "/:id",
     authenticate,
     reviewMatch
+);
+
+router.post(
+    "/:id/verify-collection",
+    authenticate,
+    verifyMatchCollection
 );
 
 module.exports = router;

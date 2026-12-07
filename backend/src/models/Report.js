@@ -149,6 +149,26 @@ const reportSchema = new mongoose.Schema(
             type: Date,
             default: null,
         },
+
+        collectionCode: {
+            type: String,
+            uppercase: true,
+            trim: true,
+            select: false,
+            default: null,
+        },
+
+        collectedFromLocker: {
+            type: Number,
+            min: 1,
+            max: 100,
+            default: null,
+        },
+
+        collectedAt: {
+            type: Date,
+            default: null,
+        },
     },
     {
         timestamps: true,

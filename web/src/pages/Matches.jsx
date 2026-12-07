@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
-import { Loader2, Mail, CheckCircle, XCircle, Sparkles, AlignLeft, ShieldCheck, Search, Image as ImageIcon, Archive } from 'lucide-react';
+import { Loader2, Mail, CheckCircle, XCircle, Sparkles, AlignLeft, ShieldCheck, Search, Image as ImageIcon, Archive, KeyRound, PackageCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const BACKEND = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
@@ -14,6 +14,7 @@ const resolveImageUrl = (url) => {
 const Matches = () => {
     const [matches, setMatches] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [verifyingId, setVerifyingId] = useState(null);
 
     const fetchMatches = async () => {
         try {
@@ -38,7 +39,22 @@ const Matches = () => {
         } catch (error) {
             toast.error("Failed to update match status");
         }
-    }
+    };
+
+    const handleVerifyCollection = async (match) => {
+        setVerifyingId(match._id);
+        try {
+            const res = await api.post(`/matching/${match._id}/verify-collection`, {
+                confirmationCode: match.pickupCode,
+            });
+            toast.success(res.data.message || 'Collection verified and locker released.');
+            fetchMatches();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to verify collection');
+        } finally {
+            setVerifyingId(null);
+        }
+    };
 
     if (loading) return (
         <div className="min-h-[60vh] flex items-center justify-center bg-slate-50 dark:bg-stone-950">
@@ -167,6 +183,32 @@ const Matches = () => {
                                                 {match.status === 'confirmed' && (
                                                     <div className="flex items-center gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-300 font-semibold text-sm">
                                                         <Mail className="w-4 h-4 text-primary-500" /> {match.foundReportId?.userId?.email || 'N/A'}
+                                                    </div>
+                                                )}
+                                                {match.pickupCode && match.foundReportId?.status === 'active' && (
+                                                    <div className="mt-4 pt-4 border-t border-slate-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-3">
+                                                        <div className="flex items-center gap-2">
+                                                            <KeyRound className="w-4 h-4 text-[#064E3B] dark:text-emerald-400" />
+                                                            <span className="text-xs font-bold text-slate-600 dark:text-stone-300">Pickup Code:</span>
+                                                            <span className="font-mono font-extrabold text-sm px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-[#064E3B] dark:text-emerald-300">
+                                                                {match.pickupCode}
+                                                            </span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            disabled={verifyingId === match._id}
+                                                            onClick={() => handleVerifyCollection(match)}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#064E3B] hover:bg-[#053e2f] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                                                        >
+                                                            <PackageCheck className="w-3.5 h-3.5" />
+                                                            {verifyingId === match._id ? 'Verifying...' : 'Confirm Collected & Free Shelf'}
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {match.foundReportId?.status === 'resolved' && match.foundReportId?.collectedFromLocker && (
+                                                    <div className="mt-4 pt-4 border-t border-slate-200 dark:border-stone-700 flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                                                        <PackageCheck className="w-4 h-4" />
+                                                        Collected from Locker #{match.foundReportId.collectedFromLocker} · Shelf released
                                                     </div>
                                                 )}
                                             </div>

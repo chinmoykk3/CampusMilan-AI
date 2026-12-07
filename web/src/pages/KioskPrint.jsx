@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import {
     QrCode,
     Printer,
@@ -9,14 +8,16 @@ import {
     Loader2,
     CheckCircle2,
     AlertCircle,
-    ArrowLeft,
     Grid3X3,
+    KeyRound,
+    PackageCheck,
 } from 'lucide-react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import SmartTagCard from '../components/ui/SmartTagCard';
 
 const KioskPrint = () => {
+    const [mode, setMode] = useState('dropoff'); // 'dropoff' | 'collect'
     const [codeInput, setCodeInput] = useState('');
     const [lookupLoading, setLookupLoading] = useState(false);
     const [assignLoading, setAssignLoading] = useState(false);
@@ -25,12 +26,23 @@ const KioskPrint = () => {
     const [selectedLocker, setSelectedLocker] = useState('');
     const [showGrid, setShowGrid] = useState(false);
 
+    const [collectIdentifier, setCollectIdentifier] = useState('');
+    const [collectCode, setCollectCode] = useState('');
+    const [collectLoading, setCollectLoading] = useState(false);
+    const [collectError, setCollectError] = useState('');
+    const [collectResult, setCollectResult] = useState(null);
+
     const inputRef = useRef(null);
+    const collectInputRef = useRef(null);
     const smartTagRef = useRef(null);
 
     useEffect(() => {
-        inputRef.current?.focus();
-    }, []);
+        if (mode === 'dropoff') {
+            inputRef.current?.focus();
+        } else {
+            collectInputRef.current?.focus();
+        }
+    }, [mode]);
 
     const handleReset = () => {
         setCodeInput('');
@@ -39,6 +51,37 @@ const KioskPrint = () => {
         setError('');
         setShowGrid(false);
         setTimeout(() => inputRef.current?.focus(), 40);
+    };
+
+    const handleResetCollect = () => {
+        setCollectIdentifier('');
+        setCollectCode('');
+        setCollectError('');
+        setCollectResult(null);
+        setTimeout(() => collectInputRef.current?.focus(), 40);
+    };
+
+    const handleVerifyCollection = async (e) => {
+        e.preventDefault();
+        if (!collectIdentifier.trim() || !collectCode.trim()) {
+            setCollectError('Enter both the Locker # (or Found Item ID) and your 6-digit Confirmation Code.');
+            return;
+        }
+        setCollectLoading(true);
+        setCollectError('');
+        try {
+            const res = await api.post('/reports/kiosk/verify-collection', {
+                identifier: collectIdentifier.trim(),
+                confirmationCode: collectCode.trim(),
+            });
+            setCollectResult(res.data.data);
+            toast.success(res.data.message || 'Collection verified.');
+        } catch (err) {
+            setCollectResult(null);
+            setCollectError(err.response?.data?.message || 'Verification failed. Check your locker # and confirmation code.');
+        } finally {
+            setCollectLoading(false);
+        }
     };
 
     const handleLookup = async (e) => {
@@ -127,18 +170,155 @@ const KioskPrint = () => {
                         </p>
                     </div>
                 </div>
-
-                <Link
-                    to="/"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-                >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    Exit Kiosk
-                </Link>
             </header>
 
             <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
                 <div className="w-full max-w-2xl space-y-6">
+                    {/* Mode Switcher Tabs */}
+                    <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm">
+                        <button
+                            type="button"
+                            onClick={() => setMode('dropoff')}
+                            className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-colors cursor-pointer ${
+                                mode === 'dropoff'
+                                    ? 'bg-[#064E3B] text-white'
+                                    : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                            }`}
+                        >
+                            <QrCode className="w-4 h-4" />
+                            Drop Off &amp; Print QR
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setMode('collect')}
+                            className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-colors cursor-pointer ${
+                                mode === 'collect'
+                                    ? 'bg-[#064E3B] text-white'
+                                    : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                            }`}
+                        >
+                            <PackageCheck className="w-4 h-4" />
+                            Collect Item &amp; Free Shelf
+                        </button>
+                    </div>
+
+                    {mode === 'collect' ? (
+                        <div className="bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+                            {collectResult ? (
+                                <div className="text-center space-y-5 py-4">
+                                    <div className="w-16 h-16 rounded-2xl bg-[#E6EFEA] dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center mx-auto">
+                                        <CheckCircle2 className="w-8 h-8 text-[#064E3B] dark:text-emerald-400" />
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-extrabold uppercase tracking-widest text-[#064E3B] dark:text-emerald-400 mb-1">
+                                            Pickup Verified
+                                        </p>
+                                        <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                                            {collectResult.report?.itemName || 'Found Item'} Collected
+                                        </h2>
+                                        <p className="text-sm text-stone-600 dark:text-stone-300 mt-2">
+                                            {collectResult.freedLocker ? (
+                                                <>
+                                                    <strong>Shelf / Locker #{collectResult.freedLocker}</strong> is now open and available again (
+                                                    {collectResult.availableLockersCount} of {collectResult.totalLockers} shelves open).
+                                                </>
+                                            ) : (
+                                                'Case marked as resolved.'
+                                            )}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleResetCollect}
+                                        className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#064E3B] hover:bg-[#053e2f] text-white font-bold text-sm transition-colors cursor-pointer"
+                                    >
+                                        <RotateCcw className="w-4 h-4" />
+                                        Clear / Next Visitor
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div>
+                                        <p className="text-xs font-extrabold uppercase tracking-widest text-[#064E3B] dark:text-emerald-400 mb-1">
+                                            Owner Pickup Verification
+                                        </p>
+                                        <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                                            Collected your item? Enter your Confirmation Code
+                                        </h2>
+                                        <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-1">
+                                            Enter the Locker # (or Found Item ID) and the 6-digit confirmation code from your match email to mark the item collected and release the shelf.
+                                        </p>
+                                    </div>
+
+                                    <form onSubmit={handleVerifyCollection} className="space-y-4">
+                                        <div>
+                                            <label
+                                                htmlFor="kiosk-collect-id"
+                                                className="block text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300 mb-1.5"
+                                            >
+                                                Locker # (1–100) or Found Item ID
+                                            </label>
+                                            <div className="relative">
+                                                <Archive className="w-4 h-4 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                <input
+                                                    id="kiosk-collect-id"
+                                                    ref={collectInputRef}
+                                                    type="text"
+                                                    value={collectIdentifier}
+                                                    onChange={(e) => setCollectIdentifier(e.target.value)}
+                                                    placeholder="e.g. 14 or FND-A1B2C3"
+                                                    autoComplete="off"
+                                                    className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-[#FAF9F6] dark:bg-stone-950 font-mono font-bold text-base text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label
+                                                htmlFor="kiosk-collect-code"
+                                                className="block text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300 mb-1.5"
+                                            >
+                                                6-Digit Confirmation Code (from email)
+                                            </label>
+                                            <div className="relative">
+                                                <KeyRound className="w-4 h-4 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                <input
+                                                    id="kiosk-collect-code"
+                                                    type="text"
+                                                    value={collectCode}
+                                                    onChange={(e) => setCollectCode(e.target.value)}
+                                                    placeholder="e.g. 482910"
+                                                    autoComplete="off"
+                                                    className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-[#FAF9F6] dark:bg-stone-950 font-mono font-bold text-lg tracking-widest text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {collectError && (
+                                            <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm font-semibold">
+                                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                                <span>{collectError}</span>
+                                            </div>
+                                        )}
+
+                                        <button
+                                            type="submit"
+                                            disabled={collectLoading}
+                                            className="w-full py-4 rounded-xl bg-[#064E3B] hover:bg-[#053e2f] text-white font-extrabold text-sm sm:text-base transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
+                                        >
+                                            {collectLoading ? (
+                                                <Loader2 className="w-5 h-5 animate-spin" />
+                                            ) : (
+                                                <PackageCheck className="w-5 h-5" />
+                                            )}
+                                            Verify Collection &amp; Free Shelf
+                                        </button>
+                                    </form>
+                                </>
+                            )}
+                        </div>
+                    ) : (
+                    <>
                     {/* Found ID Prompt Card */}
                     <div className="bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-800 rounded-2xl p-6 sm:p-8 shadow-sm">
                         <form onSubmit={handleLookup} className="space-y-4">
@@ -347,6 +527,8 @@ const KioskPrint = () => {
                                 </button>
                             </div>
                         </div>
+                    )}
+                    </>
                     )}
                 </div>
             </main>
