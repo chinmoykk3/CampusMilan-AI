@@ -142,20 +142,22 @@ const DetailModal = ({ report, onClose }) => {
                             </div>
                         )}
 
-                        {/* Smart Tag */}
-                        <div className="mt-4 p-5 bg-white dark:bg-stone-800/60 border border-slate-200 dark:border-stone-700 rounded-xl flex items-center justify-between gap-5 shadow-sm">
-                            <div>
-                                <p className="text-xs font-extrabold uppercase tracking-widest text-primary-600 dark:text-violet-400 mb-1 flex items-center gap-1.5">
-                                    <QrCode className="w-3.5 h-3.5" /> Smart Tag
-                                </p>
-                                <p className="text-sm font-medium text-slate-600 dark:text-stone-300 leading-snug">
-                                    Print this QR code and attach it to your actual item. If someone scans it, it instantly opens this report page in Campus Search AI!
-                                </p>
+                        {/* Smart Tag (Found items only) */}
+                        {report.type === 'found' && (
+                            <div className="mt-4 p-5 bg-white dark:bg-stone-800/60 border border-slate-200 dark:border-stone-700 rounded-xl flex items-center justify-between gap-5 shadow-sm">
+                                <div>
+                                    <p className="text-xs font-extrabold uppercase tracking-widest text-primary-600 dark:text-violet-400 mb-1 flex items-center gap-1.5">
+                                        <QrCode className="w-3.5 h-3.5" /> Smart Tag
+                                    </p>
+                                    <p className="text-sm font-medium text-slate-600 dark:text-stone-300 leading-snug">
+                                        Print this QR code and attach it to the found item. Scanning it instantly opens this report page in Campus Search AI!
+                                    </p>
+                                </div>
+                                <div className="bg-white p-2 border border-slate-100 dark:border-stone-700 rounded-lg shadow-sm flex-shrink-0">
+                                    <QRCode value={`${window.location.origin}/report/${report._id}`} size={72} />
+                                </div>
                             </div>
-                            <div className="bg-white p-2 border border-slate-100 dark:border-stone-700 rounded-lg shadow-sm flex-shrink-0">
-                                <QRCode value={`${window.location.origin}/report/${report._id}`} size={72} />
-                            </div>
-                        </div>
+                        )}
 
                         <p className="text-center text-xs text-slate-400 dark:text-stone-500 font-medium">
                             Filed {new Date(report.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}

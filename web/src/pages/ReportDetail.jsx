@@ -166,19 +166,21 @@ const ReportDetail = () => {
                             </div>
                         </div>
 
-                        <div className="p-4 bg-slate-50 dark:bg-stone-800/50 border border-slate-200 dark:border-stone-700 rounded-xl flex items-center justify-between gap-4">
-                            <div>
-                                <p className="text-xs font-extrabold uppercase tracking-widest text-primary-600 dark:text-violet-400 mb-1 flex items-center gap-1.5">
-                                    <QrCode className="w-3.5 h-3.5" /> Smart Tag
-                                </p>
-                                <p className="text-xs text-slate-600 dark:text-stone-300 font-medium">
-                                    Scan this tag with the Campus Search AI mobile app or camera to open this report directly.
-                                </p>
+                        {report.type === 'found' && (
+                            <div className="p-4 bg-slate-50 dark:bg-stone-800/50 border border-slate-200 dark:border-stone-700 rounded-xl flex items-center justify-between gap-4">
+                                <div>
+                                    <p className="text-xs font-extrabold uppercase tracking-widest text-primary-600 dark:text-violet-400 mb-1 flex items-center gap-1.5">
+                                        <QrCode className="w-3.5 h-3.5" /> Smart Tag
+                                    </p>
+                                    <p className="text-xs text-slate-600 dark:text-stone-300 font-medium">
+                                        Scan this tag with the Campus Search AI mobile app or camera to open this found item report directly.
+                                    </p>
+                                </div>
+                                <div className="bg-white p-2 rounded-lg border border-slate-200 shrink-0">
+                                    <QRCode value={`${window.location.origin}/report/${report._id}`} size={64} />
+                                </div>
                             </div>
-                            <div className="bg-white p-2 rounded-lg border border-slate-200 shrink-0">
-                                <QRCode value={`${window.location.origin}/report/${report._id}`} size={64} />
-                            </div>
-                        </div>
+                        )}
                     </div>
                 </div>
             </motion.div>
