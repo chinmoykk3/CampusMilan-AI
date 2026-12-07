@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
-import { StyleSheet, Platform } from 'react-native';
+import { Platform } from 'react-native';
+import { COLORS } from '../../theme/tokens';
 
 export default function TabLayout() {
     return (
@@ -9,41 +9,59 @@ export default function TabLayout() {
             screenOptions={{
                 headerShown: false,
                 tabBarStyle: {
-                    position: 'absolute',
-                    backgroundColor: Platform.OS === 'ios' ? 'transparent' : 'rgba(15, 23, 42, 0.95)',
-                    borderTopWidth: 0,
+                    backgroundColor: COLORS.surface,
+                    borderTopWidth: 1,
+                    borderTopColor: COLORS.border,
                     elevation: 0,
-                    height: 80,
-                    paddingBottom: 25,
-                    paddingTop: 10,
+                    height: Platform.OS === 'ios' ? 84 : 68,
+                    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+                    paddingTop: 8,
                 },
-                tabBarBackground: () =>
-                    Platform.OS === 'ios' ? (
-                        <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFill} />
-                    ) : null,
-                tabBarActiveTintColor: '#818cf8',
-                tabBarInactiveTintColor: '#475569',
+                tabBarLabelStyle: {
+                    fontSize: 11,
+                    fontWeight: '700',
+                },
+                tabBarActiveTintColor: COLORS.primary,
+                tabBarInactiveTintColor: COLORS.textMuted,
             }}
         >
             <Tabs.Screen
                 name="index"
                 options={{
-                    title: 'Dashboard',
-                    tabBarIcon: ({ color, size }) => <Ionicons name="apps" size={size} color={typeof color === 'string' ? color : undefined} />,
+                    title: 'Home',
+                    tabBarIcon: ({ color, size, focused }) => (
+                        <Ionicons
+                            name={focused ? 'home' : 'home-outline'}
+                            size={size}
+                            color={typeof color === 'string' ? color : undefined}
+                        />
+                    ),
                 }}
             />
             <Tabs.Screen
                 name="reports"
                 options={{
-                    title: 'Telemetry',
-                    tabBarIcon: ({ color, size }) => <Ionicons name="pulse" size={size} color={typeof color === 'string' ? color : undefined} />,
+                    title: 'Reports & AI',
+                    tabBarIcon: ({ color, size, focused }) => (
+                        <Ionicons
+                            name={focused ? 'sparkles' : 'sparkles-outline'}
+                            size={size}
+                            color={typeof color === 'string' ? color : undefined}
+                        />
+                    ),
                 }}
             />
             <Tabs.Screen
                 name="profile"
                 options={{
-                    title: 'ID Card',
-                    tabBarIcon: ({ color, size }) => <Ionicons name="card" size={size} color={typeof color === 'string' ? color : undefined} />,
+                    title: 'Profile',
+                    tabBarIcon: ({ color, size, focused }) => (
+                        <Ionicons
+                            name={focused ? 'person' : 'person-outline'}
+                            size={size}
+                            color={typeof color === 'string' ? color : undefined}
+                        />
+                    ),
                 }}
             />
         </Tabs>

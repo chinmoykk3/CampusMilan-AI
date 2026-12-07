@@ -1,9 +1,21 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform, KeyboardAvoidingView, ActivityIndicator, Image } from 'react-native';
+import {
+    View,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    ScrollView,
+    Platform,
+    KeyboardAvoidingView,
+    ActivityIndicator,
+    Image,
+    Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../api/axios';
+import { COLORS } from '../theme/tokens';
 import tw from 'twrnc';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -24,7 +36,6 @@ export default function NewReportScreen() {
     const [description, setDescription] = useState('');
     const [characteristics, setCharacteristics] = useState('');
 
-    // Dynamic Selection State
     const [categories, setCategories] = useState<any[]>([]);
     const [locations, setLocations] = useState<any[]>([]);
     const [selectedCategory, setSelectedCategory] = useState('');
@@ -40,12 +51,12 @@ export default function NewReportScreen() {
             try {
                 const [resCat, resLoc] = await Promise.all([
                     api.get('/categories'),
-                    api.get('/locations')
+                    api.get('/locations'),
                 ]);
-                setCategories(resCat.data.data);
-                setLocations(resLoc.data.data);
+                setCategories(resCat.data.data || []);
+                setLocations(resLoc.data.data || []);
             } catch (err) {
-                console.warn("Failed to prefetch metadata", err);
+                console.warn('Failed to prefetch metadata', err);
             } finally {
                 setLoadingData(false);
             }
@@ -53,8 +64,8 @@ export default function NewReportScreen() {
         fetchMetadata();
     }, []);
 
-    const pickImage = async () => {
-        let result = await ImagePicker.launchImageLibraryAsync({
+    const pickFromGallery = async () => {
+        const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsEditing: true,
             aspect: [4, 3],
@@ -64,61 +75,96 @@ export default function NewReportScreen() {
         if (!result.canceled) setImageUri(result.assets[0].uri);
     };
 
+    const takePhoto = async () => {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+            Alert.alert('Permission Needed', 'Camera permission is required to capture a photo.');
+            return;
+        }
+        const result = await ImagePicker.launchCameraAsync({
+            allowsEditing: true,
+            aspect: [4, 3],
+            quality: 0.8,
+        });
+
+        if (!result.canceled) setImageUri(result.assets[0].uri);
+    };
+
     const handleSubmit = async () => {
-        if (!itemName.trim() || !description.trim()) {
-            setError("Please fill out both item name and description.");
+        setError(null);
+        if (!itemName.trim()) {
+            setError('Please enter the item name.');
+            return;
+        }
+        if (description.trim().length < 10) {
+            setError('Please enter a description of at least 10 characters.');
+            return;
+        }
+        if (!selectedCategory || !selectedLocation) {
+            setError('Please select both a Category and Location.');
             return;
         }
 
         setLoading(true);
-        setError(null);
         try {
-            if (!selectedCategory || !selectedLocation) {
-                throw new Error("Please select a Category and Location.");
-            }
-
             const formData = new FormData();
             formData.append('type', isFound ? 'found' : 'lost');
-            formData.append('itemName', itemName);
-            formData.append('description', description);
+            formData.append('itemName', itemName.trim());
+            formData.append('description', description.trim());
             formData.append('categoryId', selectedCategory);
             formData.append('locationId', selectedLocation);
             formData.append('date', new Date().toISOString().split('T')[0]);
             formData.append('time', new Date().toTimeString().split(' ')[0].substring(0, 5));
+
             const tagInput = characteristics.trim() || itemName.trim();
             if (tagInput) {
                 formData.append('identifyingCharacteristics', tagInput);
             }
 
             if (imageUri) {
-                const localUri = imageUri;
-                const filename = localUri.split('/').pop() || 'photo.jpg';
+                const filename = imageUri.split('/').pop() || 'photo.jpg';
                 const match = /\.(\w+)$/.exec(filename);
-                const type = match ? `image/${match[1]}` : `image/jpeg`;
-                formData.append('image', { uri: localUri, name: filename, type } as any);
+                const mime = match ? `image/${match[1].toLowerCase()}` : 'image/jpeg';
+                formData.append('image', { uri: imageUri, name: filename, type: mime } as any);
             }
 
-            await api.post('/reports', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' }
-            });
+            await api.post('/reports', formData);
 
-            // Redirect back to dashboard safely
-            handleBack();
+            Alert.alert(
+                'Report Submitted',
+                'Your report is live and our AI image & text engine is scanning for matches.',
+                [{ text: 'OK', onPress: handleBack }]
+            );
         } catch (err: any) {
-            setError(err.response?.data?.message || err.message || "Failed to submit telemetry report.");
+            setError(err.response?.data?.message || err.message || 'Failed to submit report.');
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <SafeAreaView style={tw`flex-1 bg-black`}>
-            <View style={tw`flex-row items-center px-4 py-4 border-b border-slate-800`}>
-                <TouchableOpacity onPress={handleBack} style={tw`p-2 bg-slate-900 rounded-full`}>
-                    <Ionicons name="close" size={24} color="white" />
+        <SafeAreaView style={[tw`flex-1`, { backgroundColor: COLORS.bg }]}>
+            <View
+                style={[
+                    tw`flex-row items-center px-4 py-3.5`,
+                    {
+                        backgroundColor: COLORS.surface,
+                        borderBottomWidth: 1,
+                        borderBottomColor: COLORS.border,
+                    },
+                ]}
+            >
+                <TouchableOpacity
+                    onPress={handleBack}
+                    style={[
+                        tw`p-2 rounded-xl`,
+                        { backgroundColor: COLORS.surfaceMuted, borderWidth: 1, borderColor: COLORS.border },
+                    ]}
+                >
+                    <Ionicons name="close" size={20} color={COLORS.text} />
                 </TouchableOpacity>
-                <Text style={tw`text-white font-bold text-lg ml-4`}>
-                    {isFound ? 'Initialize Found Report' : 'Initialize Lost Report'}
+                <Text style={[tw`font-extrabold text-lg ml-3.5`, { color: COLORS.text }]}>
+                    {isFound ? 'Report Found Item' : 'Report Lost Item'}
                 </Text>
             </View>
 
@@ -126,46 +172,101 @@ export default function NewReportScreen() {
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={tw`flex-1`}
             >
-                <ScrollView contentContainerStyle={{ padding: 24 }}>
-                    <View style={tw`mb-8`}>
-                        <Text style={tw`text-slate-400 font-bold uppercase tracking-widest text-xs mb-2 ml-1`}>
-                            Report Type
-                        </Text>
-                        <View style={tw`flex-row items-center p-4 rounded-2xl border ${isFound ? 'bg-emerald-900/20 border-emerald-500/30' : 'bg-rose-900/20 border-rose-500/30'}`}>
-                            <Ionicons name={isFound ? 'add-circle' : 'search'} size={24} color={isFound ? '#10b981' : '#f43f5e'} />
-                            <Text style={tw`text-white font-bold text-lg ml-3 capitalize`}>
-                                {isFound ? 'Found Physical Asset' : 'Missing Physical Asset'}
+                <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
+                    <View
+                        style={[
+                            tw`mb-5 flex-row items-center p-4 rounded-2xl`,
+                            {
+                                backgroundColor: isFound ? COLORS.foundBg : COLORS.lostBg,
+                                borderWidth: 1,
+                                borderColor: isFound ? COLORS.foundBorder : COLORS.lostBorder,
+                            },
+                        ]}
+                    >
+                        <Ionicons
+                            name={isFound ? 'add-circle' : 'search'}
+                            size={22}
+                            color={isFound ? COLORS.found : COLORS.lost}
+                        />
+                        <View style={tw`ml-3 flex-1`}>
+                            <Text style={[tw`font-extrabold text-sm`, { color: COLORS.text }]}>
+                                {isFound ? 'Found Item Report' : 'Lost Item Report'}
+                            </Text>
+                            <Text style={[tw`text-xs mt-0.5`, { color: COLORS.textSecondary }]}>
+                                {isFound
+                                    ? 'Add a photo so the owner can verify and claim it.'
+                                    : 'Include clear details & a photo if available.'}
                             </Text>
                         </View>
                     </View>
 
                     {error && (
-                        <View style={tw`bg-rose-500/20 p-4 rounded-2xl border border-rose-500/30 mb-6 flex-row items-center`}>
-                            <Ionicons name="warning" size={20} color="#f43f5e" />
-                            <Text style={tw`text-rose-400 ml-2 font-medium flex-1`}>{error}</Text>
+                        <View
+                            style={[
+                                tw`p-3.5 rounded-2xl mb-5 flex-row items-center`,
+                                {
+                                    backgroundColor: COLORS.dangerBg,
+                                    borderWidth: 1,
+                                    borderColor: COLORS.dangerBorder,
+                                },
+                            ]}
+                        >
+                            <Ionicons name="warning" size={18} color={COLORS.danger} />
+                            <Text style={[tw`ml-2.5 font-semibold flex-1 text-xs`, { color: COLORS.danger }]}>
+                                {error}
+                            </Text>
                         </View>
                     )}
 
-                    <View style={tw`mb-6`}>
-                        <Text style={tw`text-slate-400 text-sm font-bold uppercase tracking-wider mb-2 ml-1`}>Asset Designation (Name)</Text>
-                        <View style={tw`bg-slate-900 border border-slate-700 rounded-2xl px-4 py-4 focus:border-indigo-500`}>
+                    <View style={tw`mb-4`}>
+                        <Text
+                            style={[
+                                tw`text-[11px] font-bold uppercase tracking-wider mb-1.5 ml-1`,
+                                { color: COLORS.textSecondary },
+                            ]}
+                        >
+                            Item Name *
+                        </Text>
+                        <View
+                            style={[
+                                tw`rounded-2xl px-4 py-3`,
+                                { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
+                            ]}
+                        >
                             <TextInput
-                                style={tw`text-white text-base`}
-                                placeholder="E.g. Matte Black Hydroflask"
-                                placeholderTextColor="#475569"
+                                style={[tw`text-sm font-semibold`, { color: COLORS.text }]}
+                                placeholder="E.g. Transparent Tape Cutter"
+                                placeholderTextColor={COLORS.textMuted}
                                 value={itemName}
                                 onChangeText={setItemName}
                             />
                         </View>
                     </View>
 
-                    <View style={tw`mb-8`}>
-                        <Text style={tw`text-slate-400 text-sm font-bold uppercase tracking-wider mb-2 ml-1`}>Detailed Characteristics</Text>
-                        <View style={tw`bg-slate-900 border border-slate-700 rounded-2xl px-4 py-4 min-h-[120px]`}>
+                    <View style={tw`mb-4`}>
+                        <View style={tw`flex-row justify-between items-center mb-1.5 px-1`}>
+                            <Text style={[tw`text-[11px] font-bold uppercase tracking-wider`, { color: COLORS.textSecondary }]}>
+                                Description *
+                            </Text>
+                            <Text
+                                style={[
+                                    tw`text-[11px] font-semibold`,
+                                    { color: description.trim().length >= 10 ? COLORS.found : COLORS.textMuted },
+                                ]}
+                            >
+                                {description.trim().length}/10+ chars
+                            </Text>
+                        </View>
+                        <View
+                            style={[
+                                tw`rounded-2xl px-4 py-3 min-h-[105px]`,
+                                { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
+                            ]}
+                        >
                             <TextInput
-                                style={tw`text-white text-base text-left`}
-                                placeholder="Identify brand, unique damage, color, etc."
-                                placeholderTextColor="#475569"
+                                style={[tw`text-sm font-medium text-left`, { color: COLORS.text }]}
+                                placeholder="Brand, color, condition, or distinguishing marks..."
+                                placeholderTextColor={COLORS.textMuted}
                                 multiline
                                 textAlignVertical="top"
                                 value={description}
@@ -174,78 +275,211 @@ export default function NewReportScreen() {
                         </View>
                     </View>
 
-                    <View style={tw`mb-8`}>
-                        <Text style={tw`text-slate-400 text-sm font-bold uppercase tracking-wider mb-2 ml-1`}>Identifying Tags (Comma-separated)</Text>
-                        <View style={tw`bg-slate-900 border border-slate-700 rounded-2xl px-4 py-4`}>
+                    <View style={tw`mb-5`}>
+                        <Text
+                            style={[
+                                tw`text-[11px] font-bold uppercase tracking-wider mb-1.5 ml-1`,
+                                { color: COLORS.textSecondary },
+                            ]}
+                        >
+                            Key Tags (Comma-separated)
+                        </Text>
+                        <View
+                            style={[
+                                tw`rounded-2xl px-4 py-3`,
+                                { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
+                            ]}
+                        >
                             <TextInput
-                                style={tw`text-white text-base`}
-                                placeholder="E.g. Matte Black, Scratched Lid, Sticker"
-                                placeholderTextColor="#475569"
+                                style={[tw`text-sm font-semibold`, { color: COLORS.text }]}
+                                placeholder="E.g. Transparent, Black Cap, Scratched"
+                                placeholderTextColor={COLORS.textMuted}
                                 value={characteristics}
                                 onChangeText={setCharacteristics}
                             />
                         </View>
                     </View>
 
-                    {/* Metadata Selection */}
                     {!loadingData && (
                         <>
-                            <View style={tw`mb-6`}>
-                                <Text style={tw`text-slate-400 text-sm font-bold uppercase tracking-wider mb-2 ml-1`}>Asset Classification</Text>
-                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={tw`py-2`}>
-                                    {categories.map(cat => (
-                                        <TouchableOpacity
-                                            key={cat._id}
-                                            onPress={() => setSelectedCategory(cat._id)}
-                                            style={tw`mr-3 px-4 py-3 border rounded-xl ${selectedCategory === cat._id ? (isFound ? 'bg-emerald-600 border-emerald-500' : 'bg-indigo-600 border-indigo-500') : 'bg-slate-900 border-slate-700'}`}
-                                        >
-                                            <Text style={tw`font-bold ${selectedCategory === cat._id ? 'text-white' : 'text-slate-400'}`}>{cat.name}</Text>
-                                        </TouchableOpacity>
-                                    ))}
+                            <View style={tw`mb-5`}>
+                                <Text
+                                    style={[
+                                        tw`text-[11px] font-bold uppercase tracking-wider mb-2 ml-1`,
+                                        { color: COLORS.textSecondary },
+                                    ]}
+                                >
+                                    Category *
+                                </Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={tw`py-0.5`}>
+                                    {categories.map((cat) => {
+                                        const active = selectedCategory === cat._id;
+                                        return (
+                                            <TouchableOpacity
+                                                key={cat._id}
+                                                onPress={() => setSelectedCategory(cat._id)}
+                                                style={[
+                                                    tw`mr-2 px-4 py-2.5 rounded-xl`,
+                                                    {
+                                                        backgroundColor: active ? COLORS.primary : COLORS.surface,
+                                                        borderWidth: 1,
+                                                        borderColor: active ? COLORS.primary : COLORS.border,
+                                                    },
+                                                ]}
+                                            >
+                                                <Text
+                                                    style={[
+                                                        tw`font-bold text-xs`,
+                                                        { color: active ? '#FFFFFF' : COLORS.textSecondary },
+                                                    ]}
+                                                >
+                                                    {cat.name}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
                                 </ScrollView>
                             </View>
 
-                            <View style={tw`mb-8`}>
-                                <Text style={tw`text-slate-400 text-sm font-bold uppercase tracking-wider mb-2 ml-1`}>Known Spatial Location</Text>
-                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={tw`py-2`}>
-                                    {locations.map(loc => (
-                                        <TouchableOpacity
-                                            key={loc._id}
-                                            onPress={() => setSelectedLocation(loc._id)}
-                                            style={tw`mr-3 px-4 py-2.5 border rounded-xl ${selectedLocation === loc._id ? 'bg-slate-700 border-slate-500' : 'bg-slate-900 border-slate-700'}`}
-                                        >
-                                            <Text style={tw`font-bold ${selectedLocation === loc._id ? 'text-white' : 'text-slate-400'}`}>{loc.name}</Text>
-                                        </TouchableOpacity>
-                                    ))}
+                            <View style={tw`mb-5`}>
+                                <Text
+                                    style={[
+                                        tw`text-[11px] font-bold uppercase tracking-wider mb-2 ml-1`,
+                                        { color: COLORS.textSecondary },
+                                    ]}
+                                >
+                                    Campus Location *
+                                </Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={tw`py-0.5`}>
+                                    {locations.map((loc) => {
+                                        const active = selectedLocation === loc._id;
+                                        return (
+                                            <TouchableOpacity
+                                                key={loc._id}
+                                                onPress={() => setSelectedLocation(loc._id)}
+                                                style={[
+                                                    tw`mr-2 px-4 py-2.5 rounded-xl`,
+                                                    {
+                                                        backgroundColor: active ? COLORS.primary : COLORS.surface,
+                                                        borderWidth: 1,
+                                                        borderColor: active ? COLORS.primary : COLORS.border,
+                                                    },
+                                                ]}
+                                            >
+                                                <Text
+                                                    style={[
+                                                        tw`font-bold text-xs`,
+                                                        { color: active ? '#FFFFFF' : COLORS.textSecondary },
+                                                    ]}
+                                                >
+                                                    {loc.name}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
                                 </ScrollView>
                             </View>
                         </>
                     )}
 
-                    <View style={tw`mb-8`}>
-                        <Text style={tw`text-slate-400 text-sm font-bold uppercase tracking-wider mb-2 ml-1`}>Visual Evidence</Text>
-                        <TouchableOpacity onPress={pickImage} style={tw`bg-slate-900 border border-slate-700 rounded-2xl items-center justify-center p-6 border-dashed`}>
-                            {imageUri ? (
-                                <Image source={{ uri: imageUri }} style={tw`w-full h-40 rounded-xl mb-3`} />
-                            ) : (
-                                <Ionicons name="camera-outline" size={32} color="#64748b" style={tw`mb-2`} />
-                            )}
-                            <Text style={tw`text-slate-400 font-medium`}>{imageUri ? 'Tap to change photo' : 'Upload physical asset photo'}</Text>
-                        </TouchableOpacity>
+                    <View style={tw`mb-6`}>
+                        <Text
+                            style={[
+                                tw`text-[11px] font-bold uppercase tracking-wider mb-2 ml-1`,
+                                { color: COLORS.textSecondary },
+                            ]}
+                        >
+                            Item Photo (Used for CLIP Image Matching)
+                        </Text>
+
+                        {imageUri ? (
+                            <View
+                                style={[
+                                    tw`rounded-2xl p-3`,
+                                    { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
+                                ]}
+                            >
+                                <Image
+                                    source={{ uri: imageUri }}
+                                    style={tw`w-full h-44 rounded-xl mb-3`}
+                                    resizeMode="cover"
+                                />
+                                <View style={tw`flex-row gap-2`}>
+                                    <TouchableOpacity
+                                        onPress={takePhoto}
+                                        style={[
+                                            tw`flex-1 py-2.5 rounded-xl items-center flex-row justify-center`,
+                                            { backgroundColor: COLORS.surfaceMuted, borderWidth: 1, borderColor: COLORS.border },
+                                        ]}
+                                    >
+                                        <Ionicons name="camera-outline" size={16} color={COLORS.text} />
+                                        <Text style={[tw`font-semibold text-xs ml-1.5`, { color: COLORS.text }]}>
+                                            Retake
+                                        </Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        onPress={pickFromGallery}
+                                        style={[
+                                            tw`flex-1 py-2.5 rounded-xl items-center flex-row justify-center`,
+                                            { backgroundColor: COLORS.surfaceMuted, borderWidth: 1, borderColor: COLORS.border },
+                                        ]}
+                                    >
+                                        <Ionicons name="images-outline" size={16} color={COLORS.text} />
+                                        <Text style={[tw`font-semibold text-xs ml-1.5`, { color: COLORS.text }]}>
+                                            Gallery
+                                        </Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        onPress={() => setImageUri(null)}
+                                        style={[
+                                            tw`px-3.5 py-2.5 rounded-xl items-center justify-center`,
+                                            { backgroundColor: COLORS.dangerBg, borderWidth: 1, borderColor: COLORS.dangerBorder },
+                                        ]}
+                                    >
+                                        <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        ) : (
+                            <View style={tw`flex-row gap-3`}>
+                                <TouchableOpacity
+                                    onPress={takePhoto}
+                                    style={[
+                                        tw`flex-1 rounded-2xl items-center justify-center p-5 border-dashed`,
+                                        { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.borderStrong },
+                                    ]}
+                                >
+                                    <Ionicons name="camera-outline" size={26} color={COLORS.primary} style={tw`mb-1.5`} />
+                                    <Text style={[tw`font-bold text-xs`, { color: COLORS.text }]}>Take Photo</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    onPress={pickFromGallery}
+                                    style={[
+                                        tw`flex-1 rounded-2xl items-center justify-center p-5 border-dashed`,
+                                        { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.borderStrong },
+                                    ]}
+                                >
+                                    <Ionicons name="images-outline" size={26} color={COLORS.primary} style={tw`mb-1.5`} />
+                                    <Text style={[tw`font-bold text-xs`, { color: COLORS.text }]}>From Gallery</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
                     </View>
 
                     <TouchableOpacity
                         onPress={handleSubmit}
-                        disabled={loading || !itemName || !description || !selectedCategory || !selectedLocation}
-                        style={tw`w-full py-4 rounded-2xl flex-row justify-center items-center ${(!itemName || !description || !selectedCategory || !selectedLocation || loading) ? 'bg-indigo-900/50' : 'bg-indigo-600'
-                            }`}
+                        disabled={loading}
+                        style={[
+                            tw`w-full py-4 rounded-2xl flex-row justify-center items-center`,
+                            { backgroundColor: COLORS.primary, opacity: loading ? 0.6 : 1 },
+                        ]}
                     >
                         {loading ? (
-                            <ActivityIndicator color="white" />
+                            <ActivityIndicator color="#FFFFFF" />
                         ) : (
                             <>
-                                <Text style={tw`text-white font-bold text-lg mr-2`}>Transmit Telemetry</Text>
-                                <Ionicons name="airplane" size={20} color="white" />
+                                <Text style={tw`text-white font-bold text-base mr-2`}>Submit Report</Text>
+                                <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
                             </>
                         )}
                     </TouchableOpacity>

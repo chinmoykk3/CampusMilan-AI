@@ -1,7 +1,6 @@
 import axios from 'axios';
 import Storage from '../utils/storage';
 import Constants from 'expo-constants';
-
 import { Platform } from 'react-native';
 
 const getBaseUrl = () => {
@@ -12,6 +11,12 @@ const getBaseUrl = () => {
 };
 
 export const baseURL = getBaseUrl();
+
+export const resolveAssetUrl = (url) => {
+    if (!url) return null;
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    return `${baseURL.replace('/api', '')}${url.startsWith('/') ? url : `/${url}`}`;
+};
 
 const api = axios.create({
     baseURL,
@@ -25,6 +30,9 @@ api.interceptors.request.use(
         const token = await Storage.getItemAsync('token');
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
+        }
+        if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+            delete config.headers['Content-Type'];
         }
         return config;
     },

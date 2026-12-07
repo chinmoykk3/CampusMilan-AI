@@ -1,9 +1,19 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import {
+    View,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+} from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuthStore } from '../../store/useAuthStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { COLORS } from '../../theme/tokens';
 import tw from 'twrnc';
 
 export default function VerifyOtpScreen() {
@@ -13,64 +23,127 @@ export default function VerifyOtpScreen() {
     const router = useRouter();
 
     const handleVerify = async () => {
-        if (!otp) return;
+        if (otp.trim().length < 6) return;
         try {
-            await verifyOtp(email as string, otp);
-            // If OTP succeeds, auth flow gets satisfied and _layout will redirect to (tabs) automatically
-        } catch (e) { }
+            await verifyOtp(email as string, otp.trim());
+        } catch {
+            // surfaced via store
+        }
     };
 
     return (
-        <SafeAreaView style={tw`flex-1 bg-black`}>
+        <SafeAreaView style={[tw`flex-1`, { backgroundColor: COLORS.bg }]}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={tw`flex-1`}
             >
                 <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-                    <View style={tw`flex-1 px-8 justify-center min-h-[100%] pb-12 pt-12`}>
-                        <View style={tw`items-start mb-10`}>
-                            <TouchableOpacity onPress={() => router.back()} style={tw`w-10 h-10 bg-slate-900 rounded-full items-center justify-center mb-6`}>
-                                <Ionicons name="arrow-back" size={20} color="white" />
+                    <View style={tw`flex-1 px-6 justify-center py-8 w-full max-w-[460px] self-center`}>
+                        <View style={tw`items-start mb-6`}>
+                            <TouchableOpacity
+                                onPress={() => router.back()}
+                                style={[
+                                    tw`w-10 h-10 rounded-full items-center justify-center mb-5`,
+                                    {
+                                        backgroundColor: COLORS.surface,
+                                        borderWidth: 1,
+                                        borderColor: COLORS.border,
+                                    },
+                                ]}
+                            >
+                                <Ionicons name="arrow-back" size={20} color={COLORS.text} />
                             </TouchableOpacity>
-                            <Text style={tw`text-3xl font-extrabold text-white tracking-tight`}>Verify Identity</Text>
-                            <Text style={tw`text-slate-400 mt-2 text-base font-medium`}>A secure code was sent to {email}.</Text>
+                            <Text style={[tw`text-3xl font-extrabold tracking-tight`, { color: COLORS.text }]}>
+                                Verify Email
+                            </Text>
+                            <Text style={[tw`mt-1.5 text-sm font-medium`, { color: COLORS.textMuted }]}>
+                                Enter the 6-digit verification code sent to {email}.
+                            </Text>
                         </View>
 
-                        <View style={tw`bg-slate-900/80 p-6 rounded-3xl border border-white/10`}>
+                        <View
+                            style={[
+                                tw`p-6 rounded-3xl`,
+                                {
+                                    backgroundColor: COLORS.surface,
+                                    borderWidth: 1,
+                                    borderColor: COLORS.border,
+                                },
+                            ]}
+                        >
                             {error && (
-                                <View style={tw`bg-rose-500/20 p-4 rounded-2xl border border-rose-500/30 mb-6 flex-row items-center`}>
-                                    <Ionicons name="warning" size={20} color="#f43f5e" />
-                                    <Text style={tw`text-rose-400 ml-2 font-medium flex-1`}>{error}</Text>
+                                <View
+                                    style={[
+                                        tw`p-3.5 rounded-2xl mb-5 flex-row items-center`,
+                                        {
+                                            backgroundColor: COLORS.dangerBg,
+                                            borderWidth: 1,
+                                            borderColor: COLORS.dangerBorder,
+                                        },
+                                    ]}
+                                >
+                                    <Ionicons name="warning" size={18} color={COLORS.danger} />
+                                    <Text style={[tw`ml-2.5 font-semibold flex-1 text-xs`, { color: COLORS.danger }]}>
+                                        {error}
+                                    </Text>
                                 </View>
                             )}
 
-                            <View style={tw`mb-8`}>
-                                <Text style={tw`text-slate-400 text-sm font-bold uppercase tracking-wider mb-2 ml-1`}>6-Digit Passcode</Text>
-                                <View style={tw`bg-black/50 border border-slate-700 rounded-2xl px-4 py-4 flex-row items-center focus:border-indigo-500`}>
-                                    <Ionicons name="keypad-outline" size={20} color="#64748b" />
+                            <View style={tw`mb-6`}>
+                                <Text
+                                    style={[
+                                        tw`text-[11px] font-bold uppercase tracking-wider mb-2 ml-1`,
+                                        { color: COLORS.textSecondary },
+                                    ]}
+                                >
+                                    6-Digit OTP Code
+                                </Text>
+                                <View
+                                    style={[
+                                        tw`rounded-2xl px-4 py-3.5 flex-row items-center`,
+                                        {
+                                            backgroundColor: COLORS.surfaceMuted,
+                                            borderWidth: 1,
+                                            borderColor: COLORS.border,
+                                        },
+                                    ]}
+                                >
+                                    <Ionicons name="keypad-outline" size={20} color={COLORS.primary} />
                                     <TextInput
-                                        style={tw`flex-1 text-white ml-3 text-lg font-bold tracking-widest`}
-                                        placeholder="······"
-                                        placeholderTextColor="#475569"
+                                        style={[
+                                            tw`flex-1 ml-3 text-xl font-extrabold tracking-widest`,
+                                            { color: COLORS.text },
+                                        ]}
+                                        placeholder="••••••"
+                                        placeholderTextColor={COLORS.textMuted}
                                         keyboardType="number-pad"
                                         maxLength={6}
                                         value={otp}
                                         onChangeText={setOtp}
                                     />
                                 </View>
+                                <Text style={[tw`text-xs mt-2 ml-1`, { color: COLORS.textMuted }]}>
+                                    Check your inbox or spam folder. Code expires in 10 minutes.
+                                </Text>
                             </View>
 
                             <TouchableOpacity
                                 onPress={handleVerify}
                                 disabled={isLoading || otp.length < 6}
-                                style={tw`bg-indigo-600 rounded-2xl py-4 flex-row justify-center items-center shadow-lg shadow-indigo-500/30 ${(!otp || otp.length < 6 || isLoading) ? 'opacity-70' : 'opacity-100'}`}
+                                style={[
+                                    tw`rounded-2xl py-3.5 flex-row justify-center items-center`,
+                                    {
+                                        backgroundColor: COLORS.primary,
+                                        opacity: otp.length < 6 || isLoading ? 0.55 : 1,
+                                    },
+                                ]}
                             >
                                 {isLoading ? (
-                                    <ActivityIndicator color="white" />
+                                    <ActivityIndicator color="#FFFFFF" />
                                 ) : (
                                     <>
-                                        <Text style={tw`text-white font-bold text-lg mr-2`}>Confirm Code</Text>
-                                        <Ionicons name="checkmark-circle-outline" size={20} color="white" />
+                                        <Text style={tw`text-white font-bold text-base mr-2`}>Verify &amp; Continue</Text>
+                                        <Ionicons name="checkmark-circle-outline" size={19} color="#FFFFFF" />
                                     </>
                                 )}
                             </TouchableOpacity>

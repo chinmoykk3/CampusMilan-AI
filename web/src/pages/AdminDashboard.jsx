@@ -532,13 +532,13 @@ const AdminDashboard = () => {
                                 center={campusCenter}
                                 zoom={15}
                                 style={{ height: '100%', width: '100%' }}
-                                zoomControl={false}
-                                dragging={false}
+                                zoomControl={true}
+                                dragging={true}
                                 scrollWheelZoom={false}
                             >
                                 <TileLayer
-                                    url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-                                    attribution=""
+                                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                    attribution="&copy; OpenStreetMap contributors"
                                 />
                                 {heatmapPoints.map((pt, i) => (
                                     <CircleMarker
