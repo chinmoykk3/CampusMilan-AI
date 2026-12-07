@@ -68,7 +68,8 @@ const notifyMatchesForLockerPlacement = async (foundReport) => {
             `FND-${foundReport._id.toString().slice(-6).toUpperCase()}`;
 
         for (const match of matches) {
-            if (!match.pickupCode) {
+            const isConfirmed = match.status === "confirmed";
+            if (isConfirmed && !match.pickupCode) {
                 match.pickupCode = generateSixDigitCode();
                 await match.save();
             }
@@ -77,11 +78,13 @@ const notifyMatchesForLockerPlacement = async (foundReport) => {
             const lostOwner = lostReport?.userId;
             if (!lostOwner?._id) continue;
 
+            const codeNote = isConfirmed && match.pickupCode ? ` Confirmation Code: ${match.pickupCode}.` : " Confirm the match to get your pickup confirmation code.";
+
             await Notification.create({
                 userId: lostOwner._id,
                 type: "potential_match",
                 title: `Item Placed in Locker #${foundReport.lockerNumber}`,
-                message: `Your matched "${lostReport.itemName}" (${foundReport.itemName}) is in Shelf / Locker #${foundReport.lockerNumber} in the Lost & Found Room. Confirmation Code: ${match.pickupCode}.`,
+                message: `Your matched "${lostReport.itemName}" (${foundReport.itemName}) is in Shelf / Locker #${foundReport.lockerNumber} in the Lost & Found Room.${codeNote}`,
                 relatedReportId: lostReport._id,
                 relatedMatchId: match._id,
             });
@@ -93,7 +96,7 @@ const notifyMatchesForLockerPlacement = async (foundReport) => {
                     lockerNumber: foundReport.lockerNumber,
                     foundCode: effectiveCode,
                     score: match.scores?.overall ?? null,
-                    pickupCode: match.pickupCode,
+                    pickupCode: isConfirmed ? match.pickupCode : null,
                 }).catch(console.error);
             }
         }
@@ -908,7 +911,7 @@ const verifyCollectionAndReleaseLocker = async ({
     });
 
     const matchedByCode = activeMatches.find(
-        (m) => m.pickupCode && m.pickupCode.toUpperCase() === normalizedCode
+        (m) => m.status === "confirmed" && m.pickupCode && m.pickupCode.toUpperCase() === normalizedCode
     );
     const matchesMasterCode =
         Boolean(report.collectionCode) &&
@@ -916,7 +919,7 @@ const verifyCollectionAndReleaseLocker = async ({
 
     if (!matchedByCode && !matchesMasterCode) {
         const error = new Error(
-            "Invalid confirmation code. Please enter the code from the confirmation email."
+            "Invalid confirmation code or match not confirmed yet. Confirm the match first to receive your pickup code."
         );
         error.statusCode = 403;
         throw error;

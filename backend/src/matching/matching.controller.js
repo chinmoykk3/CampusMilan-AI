@@ -50,7 +50,7 @@ const getUserMatches = async (req, res, next) => {
         const isAdmin = req.user.role === "admin";
         const sanitizedMatches = matches.map((m) => {
             const lostOwnerId = m.lostReportId?.userId?._id?.toString();
-            const canSeeCode = isAdmin || lostOwnerId === req.user.id;
+            const canSeeCode = m.status === "confirmed" && (isAdmin || lostOwnerId === req.user.id);
             if (canSeeCode) return m;
             const { pickupCode: _hidden, ...rest } = m;
             return rest;
@@ -69,7 +69,12 @@ const getAllMatches = async (req, res, next) => {
             .populate("foundReportId")
             .sort({ "scores.overall": -1 })
             .lean();
-        res.status(200).json({ success: true, data: matches });
+        const sanitized = matches.map((m) => {
+            if (m.status === "confirmed") return m;
+            const { pickupCode: _hidden, ...rest } = m;
+            return rest;
+        });
+        res.status(200).json({ success: true, data: sanitized });
     } catch (error) {
         next(error);
     }
@@ -184,6 +189,13 @@ const verifyMatchCollection = async (req, res, next) => {
             return res.status(403).json({
                 success: false,
                 message: "Only the lost item owner or an admin can verify collection.",
+            });
+        }
+
+        if (match.status !== "confirmed") {
+            return res.status(400).json({
+                success: false,
+                message: "Match must be confirmed before verifying collection.",
             });
         }
 

@@ -1,11 +1,9 @@
-const crypto = require("crypto");
 const Report = require("../models/Report");
 const Match = require("../models/Match");
 const Notification = require("../models/Notification");
 const env = require("../config/env");
 
 const MODEL_VERSION = "baseline-v1";
-const generatePickupCode = () => String(crypto.randomInt(100000, 1000000));
 
 /*
  * Convert text into a set of normalized words.
@@ -568,11 +566,6 @@ const generateMatches = async (
 
         // Notify user via DB, Socket.io, and email if strong match is found
         if (status === "potential") {
-            if (!match.pickupCode) {
-                match.pickupCode = generatePickupCode();
-                await match.save();
-            }
-
             try {
                 const lostRep = await Report.findById(candidate.lostReportId).populate("userId", "email").lean();
                 const foundRep = await Report.findById(candidate.foundReportId).select("itemName lockerNumber foundCode").lean();
@@ -590,7 +583,7 @@ const generateMatches = async (
                             userId: lostRep.userId._id,
                             type: "potential_match",
                             title: "AI Match Found!",
-                            message: `We found a ${pct}% match for your lost "${lostRep.itemName}"${foundRep ? ` (${foundRep.itemName})` : ""}${lockerNote}. Pickup Code: ${match.pickupCode}.`,
+                            message: `We found a ${pct}% match for your lost "${lostRep.itemName}"${foundRep ? ` (${foundRep.itemName})` : ""}${lockerNote}. Confirm the match to unlock your pickup code.`,
                             relatedReportId: candidate.lostReportId,
                             relatedMatchId: match._id,
                         });
@@ -619,7 +612,7 @@ const generateMatches = async (
                             {
                                 lockerNumber: foundRep.lockerNumber || null,
                                 foundCode: foundRep.foundCode || `FND-${foundRep._id.toString().slice(-6).toUpperCase()}`,
-                                pickupCode: match.pickupCode,
+                                pickupCode: null,
                             }
                         );
                     }

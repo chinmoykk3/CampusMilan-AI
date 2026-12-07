@@ -185,7 +185,7 @@ const Matches = () => {
                                                         <Mail className="w-4 h-4 text-primary-500" /> {match.foundReportId?.userId?.email || 'N/A'}
                                                     </div>
                                                 )}
-                                                {match.pickupCode && match.foundReportId?.status === 'active' && (
+                                                {match.status === 'confirmed' && match.pickupCode && match.foundReportId?.status === 'active' && (
                                                     <div className="mt-4 pt-4 border-t border-slate-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-3">
                                                         <div className="flex items-center gap-2">
                                                             <KeyRound className="w-4 h-4 text-[#064E3B] dark:text-emerald-400" />

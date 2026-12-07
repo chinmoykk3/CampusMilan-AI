@@ -342,7 +342,7 @@ export default function MatchResolutionScreen() {
                             </Text>
                         </View>
                     )}
-                    {match.pickupCode && foundReportId?.status === 'active' && (
+                    {status === 'confirmed' && match.pickupCode && foundReportId?.status === 'active' && (
                         <View
                             style={[
                                 tw`mt-3 pt-3`,

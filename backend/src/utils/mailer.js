@@ -237,8 +237,8 @@ const sendAIMatchAlertEmail = async (email, lostItemName, foundItemName, score, 
                         </div>
                         
                         <p style="color: #64748b; font-size: 14px;">${lockerNumber
-                            ? `Please collect your item from <strong>Shelf / Locker #${lockerNumber}</strong> in the Lost &amp; Found Room, then enter your confirmation code on the room kiosk (or in your Matches page) so the shelf becomes available again.`
-                            : "Once the finder checks this item into a locker shelf, you will also receive the exact shelf number. Keep this confirmation code handy to verify pickup and free the locker."
+                            ? `Please review and confirm this match on your Matches page to receive your Pickup Confirmation Code, then collect your item from <strong>Shelf / Locker #${lockerNumber}</strong> in the Lost &amp; Found Room.`
+                            : "Please review and confirm this match on your Matches page to unlock your Pickup Confirmation Code once the item is ready."
                         }</p>
                         
                         <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/matches" style="display:inline-block; padding: 12px 24px; background-color: #064e3b; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 15px;">Review Matches</a>
@@ -291,7 +291,10 @@ const sendLockerPlacementEmail = async (email, { lostItemName, foundItemName, lo
                             ${pickupCode ? `<strong>Confirmation Code:</strong> ${pickupCode}<br/>` : ""}
                         </div>
 
-                        <p style="color: #64748b; font-size: 14px;">Visit the Lost &amp; Found Room, collect your item from <strong>Shelf / Locker #${lockerNumber}</strong>, and enter your <strong>Confirmation Code</strong> on the room computer (or your Matches page) to verify collection and free the locker.</p>
+                        <p style="color: #64748b; font-size: 14px;">${pickupCode
+                            ? `Visit the Lost &amp; Found Room, collect your item from <strong>Shelf / Locker #${lockerNumber}</strong>, and enter your <strong>Confirmation Code</strong> on the room computer (or your Matches page) to verify collection and free the locker.`
+                            : `Confirm this match on your Matches page to receive your private <strong>Pickup Confirmation Code</strong> before collecting from <strong>Shelf / Locker #${lockerNumber}</strong>.`
+                        }</p>
 
                         <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/matches" style="display:inline-block; padding: 12px 24px; background-color: #064e3b; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 12px;">View Match Details</a>
                         <p style="text-align: center; margin-top: 32px; font-size: 12px; color: #94a3b8;">Campus Search AI © 2026</p>

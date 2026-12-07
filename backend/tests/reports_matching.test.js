@@ -265,7 +265,26 @@ describe('Reports, Matching & Notifications API', () => {
         expect(autoAssignRes.status).toBe(200);
         expect(autoAssignRes.body.data.report.lockerNumber).toBe(1);
 
-        // Lost owner sees pickupCode in /api/matching, finder does not
+        // Before confirmation: pickupCode must NOT be visible even to lost owner
+        const unconfirmedMatchesRes = await request(app)
+            .get('/api/matching')
+            .set('Authorization', `Bearer ${ownerLost.token}`);
+        expect(unconfirmedMatchesRes.status).toBe(200);
+        const potentialMatch = unconfirmedMatchesRes.body.data.find(
+            (m) => m.foundReportId._id === found1._id
+        );
+        expect(potentialMatch).toBeDefined();
+        expect(potentialMatch.status).toBe('potential');
+        expect(potentialMatch.pickupCode).toBeUndefined();
+
+        // Lost owner confirms match -> pickupCode becomes visible ONLY to lost owner (still hidden from finder)
+        const confirmMatchRes = await request(app)
+            .patch(`/api/matching/${potentialMatch._id}`)
+            .set('Authorization', `Bearer ${ownerLost.token}`)
+            .send({ status: 'confirmed' });
+        expect(confirmMatchRes.status).toBe(200);
+        expect(confirmMatchRes.body.data.status).toBe('confirmed');
+
         const lostMatchesRes = await request(app)
             .get('/api/matching')
             .set('Authorization', `Bearer ${ownerLost.token}`);
@@ -313,7 +332,7 @@ describe('Reports, Matching & Notifications API', () => {
         expect(reuseLockerRes.status).toBe(200);
         expect(reuseLockerRes.body.data.report.lockerNumber).toBe(17);
 
-        // Outsider cannot verify match collection via authenticated endpoint, lost owner can
+        // Unconfirmed potential match cannot verify collection; confirmed match can (except outsider -> 403)
         const matchForFound2 = await Match.findOneAndUpdate(
             {
                 lostReportId: lostRes.body.data.report._id,
@@ -328,12 +347,19 @@ describe('Reports, Matching & Notifications API', () => {
             },
             { upsert: true, new: true }
         );
+        const unconfirmedVerify = await request(app)
+            .post(`/api/matching/${matchForFound2._id}/verify-collection`)
+            .set('Authorization', `Bearer ${ownerLost.token}`)
+            .send({ confirmationCode: '654321' });
+        expect(unconfirmedVerify.status).toBe(400);
+
         const outsiderVerify = await request(app)
             .post(`/api/matching/${matchForFound2._id}/verify-collection`)
             .set('Authorization', `Bearer ${outsider.token}`)
             .send({ confirmationCode: '654321' });
         expect(outsiderVerify.status).toBe(403);
 
+        await Match.findByIdAndUpdate(matchForFound2._id, { status: 'confirmed' });
         const ownerVerify = await request(app)
             .post(`/api/matching/${matchForFound2._id}/verify-collection`)
             .set('Authorization', `Bearer ${ownerLost.token}`)
