@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -7,6 +8,19 @@ const env = require("../config/env");
 const SALT_ROUNDS = 12;
 
 const { sendOTP, sendPasswordResetOTP } = require("../utils/mailer");
+
+const generateSixDigitOtp = () => String(crypto.randomInt(100000, 1000000));
+
+const sendVerificationEmailOrThrow = async (email, otp) => {
+    const mailResult = await sendOTP(email, otp);
+    if (env.nodeEnv !== "test" && mailResult && !mailResult.sent && !mailResult.skipped) {
+        const error = new Error(
+            `Unable to send OTP email right now (${mailResult.error || "SMTP error"}). Please try again shortly.`
+        );
+        error.statusCode = 502;
+        throw error;
+    }
+};
 
 const generateToken = (user) => {
     return jwt.sign(
@@ -41,8 +55,7 @@ const registerStudent = async ({
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-    // Generate a secure 6 digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateSixDigitOtp();
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     let user;
@@ -65,12 +78,40 @@ const registerStudent = async ({
         });
     }
 
-    // Fire off async email
-    sendOTP(normalizedEmail, otp).catch(console.error);
+    await sendVerificationEmailOrThrow(normalizedEmail, otp);
 
     return {
         email: user.email,
         message: "OTP sent. Verification required."
+    };
+};
+
+const resendVerificationOtp = async ({ email }) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user) {
+        const error = new Error("No account found for this email. Please register first.");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    if (user.isVerified) {
+        const error = new Error("This account is already verified. Please sign in.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const otp = generateSixDigitOtp();
+    user.verificationOtp = otp;
+    user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await user.save();
+
+    await sendVerificationEmailOrThrow(normalizedEmail, otp);
+
+    return {
+        email: user.email,
+        message: "A fresh OTP has been sent to your email."
     };
 };
 
@@ -284,6 +325,7 @@ const resetPassword = async ({ resetToken, newPassword }) => {
 
 module.exports = {
     registerStudent,
+    resendVerificationOtp,
     verifyEmailOtp,
     loginUser,
     generateToken,

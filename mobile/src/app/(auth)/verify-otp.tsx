@@ -19,13 +19,25 @@ import tw from 'twrnc';
 export default function VerifyOtpScreen() {
     const { email } = useLocalSearchParams();
     const [otp, setOtp] = useState('');
-    const { verifyOtp, isLoading, error } = useAuthStore();
+    const [resendMessage, setResendMessage] = useState<string | null>(null);
+    const { verifyOtp, resendOtp, isLoading, error } = useAuthStore();
     const router = useRouter();
 
     const handleVerify = async () => {
+        setResendMessage(null);
         if (otp.trim().length < 6) return;
         try {
             await verifyOtp(email as string, otp.trim());
+        } catch {
+            // surfaced via store
+        }
+    };
+
+    const handleResend = async () => {
+        setResendMessage(null);
+        try {
+            const res = await resendOtp(email as string);
+            setResendMessage(res?.message || 'A fresh OTP has been sent to your email.');
         } catch {
             // surfaced via store
         }
@@ -125,6 +137,11 @@ export default function VerifyOtpScreen() {
                                 <Text style={[tw`text-xs mt-2 ml-1`, { color: COLORS.textMuted }]}>
                                     Check your inbox or spam folder. Code expires in 10 minutes.
                                 </Text>
+                                {resendMessage && (
+                                    <Text style={[tw`text-xs mt-2 ml-1 font-bold`, { color: COLORS.found }]}>
+                                        {resendMessage}
+                                    </Text>
+                                )}
                             </View>
 
                             <TouchableOpacity
@@ -146,6 +163,16 @@ export default function VerifyOtpScreen() {
                                         <Ionicons name="checkmark-circle-outline" size={19} color="#FFFFFF" />
                                     </>
                                 )}
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={handleResend}
+                                disabled={isLoading}
+                                style={tw`mt-4 py-2 items-center`}
+                            >
+                                <Text style={[tw`text-xs font-bold`, { color: COLORS.primary }]}>
+                                    Didn&apos;t receive it? Resend Verification Code
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     </View>

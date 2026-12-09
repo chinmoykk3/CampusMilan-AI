@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
 import { Loader2, User, Mail, Lock, ShieldAlert, KeyRound, CheckCircle, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import toast from 'react-hot-toast';
 
 const Register = () => {
     const [step, setStep] = useState(1);
@@ -13,7 +14,7 @@ const Register = () => {
     const [localError, setLocalError] = useState('');
     const [generatedUsername, setGeneratedUsername] = useState('');
 
-    const { register, verifyOtp, isLoading, error } = useAuthStore();
+    const { register, resendOtp, verifyOtp, isLoading, error } = useAuthStore();
     const navigate = useNavigate();
 
     const handleSignup = async (e) => {
@@ -37,6 +38,14 @@ const Register = () => {
             const res = await verifyOtp(email, otp);
             setGeneratedUsername(res.data.user.username);
             setStep(3); // Show the success confirmation step with username
+        } catch (err) { }
+    };
+
+    const handleResend = async () => {
+        setLocalError('');
+        try {
+            const res = await resendOtp(email);
+            toast.success(res.message || 'A fresh OTP has been sent to your email.');
         } catch (err) { }
     };
 
@@ -119,6 +128,9 @@ const Register = () => {
 
                                 <button type="submit" disabled={isLoading} className="w-full flex items-center justify-center py-3.5 px-4 rounded-xl font-bold bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 shadow-sm transition-all disabled:opacity-60 mt-4 cursor-pointer">
                                     {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verify Identity"}
+                                </button>
+                                <button type="button" disabled={isLoading} onClick={handleResend} className="w-full text-center text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-emerald-400 py-2 cursor-pointer disabled:opacity-50">
+                                    Didn&apos;t receive it? Resend Verification Code
                                 </button>
                             </motion.form>
                         )}

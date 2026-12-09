@@ -1,4 +1,4 @@
-const { registerStudent, loginUser, verifyEmailOtp, forgotPassword, verifyResetOtp, resetPassword } = require("./auth.service");
+const { registerStudent, resendVerificationOtp, loginUser, verifyEmailOtp, forgotPassword, verifyResetOtp, resetPassword } = require("./auth.service");
 
 const cookieOptions = {
     httpOnly: true,
@@ -14,6 +14,16 @@ const register = async (req, res, next) => {
         if (password.length < 8) return res.status(400).json({ success: false, message: "Password must contain at least 8 characters." });
 
         const result = await registerStudent({ name, email, password });
+        res.status(200).json({ success: true, message: result.message, email: result.email });
+    } catch (error) { next(error); }
+};
+
+const resendOtp = async (req, res, next) => {
+    try {
+        const { email } = req.body;
+        if (!email) return res.status(400).json({ success: false, message: "Email is required." });
+
+        const result = await resendVerificationOtp({ email });
         res.status(200).json({ success: true, message: result.message, email: result.email });
     } catch (error) { next(error); }
 };
@@ -142,6 +152,7 @@ const resetPasswordCtrl = async (req, res, next) => {
 
 module.exports = {
     register,
+    resendOtp,
     verifyOtp,
     login,
     logout,

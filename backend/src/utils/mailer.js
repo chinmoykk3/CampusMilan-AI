@@ -1,32 +1,50 @@
 const nodemailer = require("nodemailer");
 
-const smtpPort = Number(process.env.SMTP_PORT) || 587;
+const createTransporter = () => {
+    const smtpPort = Number(process.env.SMTP_PORT) || 587;
+    const smtpUser = (process.env.SMTP_USER || "").trim();
+    const smtpPass = (process.env.SMTP_PASS || "").replace(/\s+/g, "");
 
-// Create a generic transporter (Replace with actual SMTP credentials globally as needed)
-// For local testing, this will just print the email to the console if it fails to bind.
-const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: smtpPort,
-    secure: smtpPort === 465, // true for 465, false for other ports
-    auth: {
-        user: process.env.SMTP_USER || "dummy@gmail.com",
-        pass: process.env.SMTP_PASS || "dummypass"
+    if (!smtpUser || !smtpPass) {
+        return null;
     }
-});
+
+    return nodemailer.createTransport({
+        host: process.env.SMTP_HOST || "smtp.gmail.com",
+        port: smtpPort,
+        secure: smtpPort === 465,
+        family: 4,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
+        auth: {
+            user: smtpUser,
+            pass: smtpPass,
+        },
+    });
+};
 
 /**
  * Dispatch an email via SMTP when configured, logging any error with context
  * while preserving the console fallback.
  */
 const dispatchMail = async (mailOptions, failureMessage) => {
-    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-        return;
+    if (process.env.NODE_ENV === "test") {
+        return { sent: false, skipped: true };
+    }
+
+    const transporter = createTransporter();
+    if (!transporter) {
+        return { sent: false, skipped: true };
     }
 
     try {
-        await transporter.sendMail(mailOptions);
+        const info = await transporter.sendMail(mailOptions);
+        console.log(`[MAILER] Dispatched to ${mailOptions.to}: ${info.response}`);
+        return { sent: true, messageId: info.messageId, response: info.response };
     } catch (error) {
-        console.error(`${failureMessage}:`, error.message);
+        console.error(`${failureMessage} (${mailOptions.to}):`, error.code || "", error.message);
+        return { sent: false, error: error.message };
     }
 };
 
@@ -40,21 +58,24 @@ const sendOTP = async (email, otp) => {
     console.log(`Body: Your OTP is: ${otp}\n(It expires in 10 minutes)`);
     console.log(`================================\n`);
 
-    await dispatchMail(
+    const sender = (process.env.SMTP_USER || "").trim();
+    return dispatchMail(
         {
-            from: `"Campus Search AI" <${process.env.SMTP_USER}>`,
+            from: `"Campus Search AI" <${sender}>`,
+            replyTo: sender,
             to: email,
             subject: "Verify Your Campus Search AI Account",
+            text: `Welcome to Campus Search AI.\n\nYour 6-digit verification OTP is: ${otp}\n\nThis code expires in 10 minutes.`,
             html: `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-                        <h2 style="color: #4f46e5;">Welcome to Campus Search AI</h2>
+                        <h2 style="color: #064e3b;">Welcome to Campus Search AI</h2>
                         <p>You recently registered for an account. Please use the following One-Time Password sequence to verify your identity.</p>
                         
                         <div style="background: #f1f5f9; padding: 20px; font-size: 24px; font-weight: bold; letter-spacing: 5px; text-align: center; border-radius: 8px;">
                             ${otp}
                         </div>
                         
-                        <p style="color: #64748b; font-size: 12px; margin-top: 20px;">This OTP will physically expire in 10 minutes.</p>
+                        <p style="color: #64748b; font-size: 12px; margin-top: 20px;">This OTP will expire in 10 minutes.</p>
                     </div>
                 `
         },

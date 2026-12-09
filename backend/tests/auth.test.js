@@ -68,6 +68,31 @@ describe('Authentication API', () => {
             const updatedUser = await User.findOne({ email: testUser.email });
             expect(updatedUser.isVerified).toBe(true);
         });
+
+        it('should resend OTP for an unverified user and block resend once verified', async () => {
+            await request(app).post('/api/auth/register').send(testUser);
+            const firstUser = await User.findOne({ email: testUser.email }).select('+verificationOtp');
+            const firstOtp = firstUser.verificationOtp;
+
+            const resendRes = await request(app)
+                .post('/api/auth/resend-otp')
+                .send({ email: testUser.email });
+            expect(resendRes.status).toBe(200);
+            expect(resendRes.body.success).toBe(true);
+
+            const refreshedUser = await User.findOne({ email: testUser.email }).select('+verificationOtp');
+            expect(refreshedUser.verificationOtp).toMatch(/^\d{6}$/);
+
+            await request(app)
+                .post('/api/auth/verify-otp')
+                .send({ email: testUser.email, otp: refreshedUser.verificationOtp });
+
+            const verifiedResend = await request(app)
+                .post('/api/auth/resend-otp')
+                .send({ email: testUser.email });
+            expect(verifiedResend.status).toBe(400);
+            expect(firstOtp).toMatch(/^\d{6}$/);
+        });
     });
 
     describe('POST /api/auth/login', () => {

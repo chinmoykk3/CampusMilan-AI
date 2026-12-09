@@ -2,6 +2,7 @@ const express = require("express");
 
 const {
     register,
+    resendOtp,
     verifyOtp,
     login,
     logout,
@@ -18,11 +19,12 @@ const router = express.Router();
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 10, // Limit each IP to 10 login/register requests per windowMs
+    max: 60, // Allow enough attempts on shared campus / local IPs without blocking
     message: { success: false, message: "Too many authentication attempts from this IP, please try again after 15 minutes." }
 });
 
 router.post("/register", authLimiter, register);
+router.post("/resend-otp", authLimiter, resendOtp);
 router.post("/verify-otp", authLimiter, verifyOtp);
 router.post("/login", authLimiter, login);
 

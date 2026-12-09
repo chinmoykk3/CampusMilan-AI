@@ -49,6 +49,21 @@ export const useAuthStore = create((set, get) => ({
         }
     },
 
+    resendOtp: async (email) => {
+        set({ isLoading: true, error: null });
+        try {
+            const response = await api.post("/auth/resend-otp", { email });
+            set({ isLoading: false });
+            return response.data;
+        } catch (error) {
+            set({
+                isLoading: false,
+                error: error.response?.data?.message || "Failed to resend OTP"
+            });
+            throw error;
+        }
+    },
+
     verifyOtp: async (email, otp) => {
         set({ isLoading: true, error: null });
         try {
